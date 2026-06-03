@@ -14,11 +14,12 @@
 | **Formulaires** | React Hook Form + Zod |
 | **UI** | Lucide React, Recharts, Sonner |
 | **Backend (BaaS)** | Firebase Auth, Firestore, Storage |
-| **Démo** | localStorage + `demoData.ts` |
+| **Reconnaissance faciale** | API **Python** (FastAPI ou Flask) + bibliothèque **InsightFace** |
+| **Démo** | localStorage + `demoData.ts` ; scan facial simulé dans `faceRecognition.ts` |
 
 ---
 
-## Vue d’ensemble (3 tiers)
+## Vue d’ensemble (architecture distribuée)
 
 ```mermaid
 flowchart TB
@@ -26,24 +27,36 @@ flowchart TB
         UI[React SPA]
         Router[React Router]
         Store[Zustand Auth]
+        Cam[Webcam / capture image]
     end
     subgraph Firebase["Firebase Cloud"]
         Auth[Authentication]
         FS[(Firestore)]
         ST[Storage]
     end
-    subgraph Optional["Optionnel"]
-        API[API Reconnaissance faciale]
+    subgraph Python["Serveur Python — InsightFace"]
+        API[API REST /recognize]
+        IF[InsightFace<br/>détection + embedding]
+        GAL[Galerie visages<br/>stagiaires enregistrés]
     end
     UI --> Router
     UI --> Store
     Store --> Auth
     UI --> FS
     UI --> ST
-    UI -.-> API
+    Cam --> UI
+    UI -->|POST image base64| API
+    API --> IF
+    IF --> GAL
+    API -->|stagiaireId + score| UI
+    UI -->|écriture présence| FS
 ```
 
-Application **SPA** : rendu côté client, données via SDK Firebase.
+- **Frontend** : application **SPA** (React), rendu et navigation côté client.
+- **Firebase** : authentification, données métier (sessions, présences, cours, notes…), fichiers.
+- **Python + InsightFace** : service séparé pour la **reconnaissance faciale** à l’entrée des salles (présence formateur). Le navigateur n’exécute pas le modèle ; il envoie une image à l’API et reçoit l’identifiant du stagiaire reconnu.
+
+> En mode démo (`apiKey: REPLACE`), l’appel InsightFace est **mocké** dans `src/lib/faceRecognition.ts` ; en production, le même hook appelle l’API Python.
 
 ---
 
@@ -88,6 +101,10 @@ flowchart LR
 
 ```
 OFPPT_SmartCampus/
+├── api-face/               # (équipe) Service Python InsightFace — hors dépôt ou repo séparé
+│   ├── app.py              # FastAPI / Flask — endpoint POST /recognize
+│   ├── insightface_model/  # Modèle buffalo_l ou équivalent
+│   └── embeddings/         # Vecteurs faciaux par stagiaire (CEF / uid)
 ├── public/                 # Assets statiques (favicon)
 ├── src/
 │   ├── assets/             # Logo CMC
@@ -143,11 +160,17 @@ Login → choix rôle → Firebase Auth (ou démo) → redirect dashboard selon 
 Dashboard (cartes classes) → classe → Upload par module (Cours / TP / Annonce)
 ```
 
-### 3. Formateur — Présence
+### 3. Formateur — Présence (InsightFace)
 
 ```
-Séance présence → choix groupe (combobox) → scan facial OU checklist en ligne
+Séance présence → choix groupe (combobox)
+    → mode présentiel : webcam → capture → POST API Python (/recognize)
+         → InsightFace compare l’embedding à la galerie → stagiaireId + confidence
+         → React marque le stagiaire présent → enregistrement Firestore (collection presences)
+    → mode en ligne : checklist manuelle (sans API faciale)
 ```
+
+Fichiers côté React : `PresenceSessionPage.tsx`, `lib/faceRecognition.ts`, `lib/presenceSessions.ts`.
 
 ### 4. Stagiaire — Cours
 
@@ -164,11 +187,31 @@ Stagiaire : consultation par module → réclamation si besoin
 
 ---
 
+## Service Python — InsightFace
+
+| Élément | Description |
+|---------|-------------|
+| **Rôle** | Identifier un stagiaire à partir d’une photo prise à la caméra |
+| **Stack** | Python 3, **InsightFace** (détection ArcFace / modèles pré-entraînés), API REST |
+| **Entrée** | Image (JPEG/PNG ou base64) envoyée par le frontend |
+| **Sortie** | `{ stagiaireId, displayName, confidence }` — même contrat que `FaceRecognitionResult` dans `faceRecognition.ts` |
+| **Galerie** | Embeddings calculés à l’inscription (photo CEF / photo profil) ; comparaison par distance cosinus |
+| **Hébergement** | Machine locale (`localhost:8000`) en dev ; serveur campus ou cloud en démo jury |
+
+**Séparation des responsabilités**
+
+- **InsightFace (Python)** : vision par ordinateur uniquement (pas d’accès direct à Firestore).
+- **React** : UX, session de présence, écriture des présences dans Firebase.
+- **Firebase** : source de vérité pour les utilisateurs, groupes et historique de présence.
+
+---
+
 ## Sécurité
 
 - **ProtectedRoute** : vérifie `user.role` avant chaque portail.
 - **Firestore Security Rules** : lecture/écriture selon `request.auth` (à finaliser hors démo).
 - **Guards** : redirection si mauvais rôle.
+- **API InsightFace** : réservée au réseau campus / clé API ; ne pas exposer publiquement sans authentification.
 
 ---
 
@@ -186,7 +229,8 @@ Hébergement possible : **Firebase Hosting**, Netlify, Vercel.
 
 ## Évolutions prévues
 
-- Connexion API **DeepFace** (reconnaissance faciale réelle)
+- Brancher `recognizeFaceFromCamera()` sur l’API **InsightFace** (remplacer le mock démo)
+- Enrôlement facial : script Python pour générer les embeddings depuis les photos stagiaires
 - Règles Firestore complètes en production
 - Notifications push (Firebase Cloud Messaging)
 

@@ -1,5 +1,5 @@
 /**
- * Reconnaissance faciale — appel API DeepFace (mock en démo).
+ * Reconnaissance faciale — appel API Python InsightFace (mock en démo).
  * TODO: POST http://localhost:8000/recognize avec image base64
  */
 

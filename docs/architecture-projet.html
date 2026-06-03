@@ -127,34 +127,43 @@
         <span class="tech">Vite</span>
         <span class="tech alt">Firebase</span>
         <span class="tech alt2">Tailwind CSS</span>
+        <span class="tech alt2">Python · InsightFace</span>
       </div>
     </header>
 
     <section>
-      <h2>Vue d’ensemble (3 tiers)</h2>
+      <h2>Vue d’ensemble (architecture distribuée)</h2>
       <div class="mermaid">
 flowchart TB
     subgraph Client["🖥️ Client — Navigateur"]
         UI[React SPA]
         Router[React Router]
         Store[Zustand Auth]
+        Cam[Webcam]
     end
     subgraph Firebase["☁️ Firebase Cloud"]
         Auth[Authentication]
         FS[(Firestore)]
         ST[Storage fichiers]
     end
-    subgraph Optional["🔮 Optionnel"]
-        API[API Reconnaissance faciale]
+    subgraph Python["🐍 Serveur Python — InsightFace"]
+        API[API REST /recognize]
+        IF[InsightFace]
+        GAL[Galerie embeddings]
     end
     UI --> Router
     UI --> Store
     Store --> Auth
     UI --> FS
     UI --> ST
-    UI -.-> API
+    Cam --> UI
+    UI -->|POST image| API
+    API --> IF
+    IF --> GAL
+    API -->|stagiaireId| UI
+    UI --> FS
       </div>
-      <p>Application <strong>Single Page Application (SPA)</strong> : tout le rendu côté client, données via SDK Firebase.</p>
+      <p>Application <strong>SPA React</strong> + <strong>Firebase</strong> pour les données + <strong>API Python InsightFace</strong> pour la reconnaissance faciale à l’entrée (service séparé du navigateur).</p>
     </section>
 
     <section>
@@ -235,7 +244,7 @@ src/
       </div>
       <div class="flow-step">
         <span class="num">3</span>
-        <div><strong>Formateur — Présence</strong> — Sélection groupe → scan facial (présentiel) ou checklist (en ligne).</div>
+        <div><strong>Formateur — Présence</strong> — Sélection groupe → webcam → <strong>API Python InsightFace</strong> (<code>/recognize</code>) → marquage présent → Firestore ; ou checklist en ligne sans API faciale.</div>
       </div>
       <div class="flow-step">
         <span class="num">4</span>
@@ -272,8 +281,25 @@ src/
             <span class="tech alt">Firebase Storage</span>
             <span class="tech alt2">Mode démo localStorage</span>
           </div>
+          <p style="margin-top:1rem"><strong>Reconnaissance faciale</strong></p>
+          <div class="stack">
+            <span class="tech alt2">Python 3</span>
+            <span class="tech alt2">InsightFace</span>
+            <span class="tech alt2">API REST FastAPI/Flask</span>
+          </div>
         </div>
       </div>
+    </section>
+
+    <section>
+      <h2>Service InsightFace (Python)</h2>
+      <p>Le modèle de vision tourne sur un <strong>serveur Python</strong>, pas dans le navigateur. Le frontend envoie une image ; InsightFace calcule l’embedding et le compare à la galerie des stagiaires.</p>
+      <ul style="color:var(--muted);font-size:0.9rem;padding-left:1.2rem;margin-top:0.75rem">
+        <li><strong>Entrée</strong> : photo webcam (base64 ou multipart)</li>
+        <li><strong>Sortie</strong> : <code>stagiaireId</code>, nom, <code>confidence</code></li>
+        <li><strong>React</strong> : <code>faceRecognition.ts</code> + <code>PresenceSessionPage.tsx</code></li>
+        <li><strong>Démo</strong> : mock local tant que l’API n’est pas branchée</li>
+      </ul>
     </section>
 
     <section>
@@ -282,7 +308,7 @@ src/
         <li><strong>Guards</strong> : <code>ProtectedRoute</code> vérifie le rôle avant chaque portail.</li>
         <li><strong>Firestore Rules</strong> : accès lecture/écriture selon <code>request.auth</code> et rôle (à durcir en prod).</li>
         <li><strong>Build</strong> : <code>npm run build</code> → dossier <code>dist/</code> (hébergement Firebase Hosting / Netlify).</li>
-        <li><strong>Reconnaissance faciale</strong> : mock en démo ; branchement API DeepFace prévu.</li>
+        <li><strong>Reconnaissance faciale</strong> : <strong>InsightFace</strong> (Python) ; mock en démo, API <code>localhost:8000/recognize</code> en intégration.</li>
       </ul>
     </section>
 
