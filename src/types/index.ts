@@ -233,12 +233,3 @@ export interface Evenement {
   /** Lieu ou salle (optionnel) */
   location?: string;
 }
-
-export interface Paiement {
-  id: string;
-  stagiaireId: string;
-  date: Date;
-  type: string;
-  montant: number;
-  status: 'paid' | 'due' | 'pending';
-}

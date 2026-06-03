@@ -16,7 +16,6 @@ import { EvenementsPage as StagEvenementsPage } from '@/pages/stagiaire/Evenemen
 import { DemandesPage as StagDemandesPage } from '@/pages/stagiaire/DemandesPage';
 import { TerrainPage } from '@/pages/stagiaire/TerrainPage';
 import { LostFoundPage } from '@/pages/stagiaire/LostFoundPage';
-import { PaiementPage } from '@/pages/stagiaire/PaiementPage';
 
 import { FormateurDashboard } from '@/pages/formateur/DashboardPage';
 import { PresenceSessionPage } from '@/pages/formateur/PresenceSessionPage';
@@ -102,7 +101,6 @@ const router = createBrowserRouter([
           { path: 'demandes', element: <StagDemandesPage /> },
           { path: 'terrain', element: <TerrainPage /> },
           { path: 'lost-found', element: <LostFoundPage /> },
-          { path: 'paiement', element: <PaiementPage /> },
         ],
       },
     ],

@@ -11,7 +11,6 @@ import {
   FileText,
   MapPin,
   Search,
-  CreditCard,
   Users,
   Upload,
   UserX,
@@ -42,7 +41,6 @@ const NAV_BY_ROLE: Record<Role, { to: string; label: string; icon: React.Element
     { to: '/stagiaire/demandes', label: t.nav.demandes, icon: FileText },
     { to: '/stagiaire/terrain', label: t.nav.terrain, icon: MapPin },
     { to: '/stagiaire/lost-found', label: t.nav.lostFound, icon: Search },
-    { to: '/stagiaire/paiement', label: t.nav.paiement, icon: CreditCard },
   ],
   formateur: [
     { to: '/formateur/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },

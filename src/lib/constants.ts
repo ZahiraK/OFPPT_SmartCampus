@@ -124,7 +124,6 @@ export const COLLECTIONS = {
   terrains: 'terrains',
   reservations: 'reservations',
   cours: 'cours',
-  paiements: 'paiements',
   evenements: 'evenements',
   activity: 'activity',
 } as const;

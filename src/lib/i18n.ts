@@ -26,7 +26,6 @@ export const t = {
     demandes: 'Demandes',
     terrain: 'Terrains',
     lostFound: 'Objets trouvés',
-    paiement: 'Paiement',
     presenceSession: 'Séance présence',
     uploadCours: 'Upload cours',
     absences: 'Absences',
