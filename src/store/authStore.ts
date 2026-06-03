@@ -29,9 +29,12 @@ export function buildDemoUser(role: Role): User {
       uid: 'stag-001',
       email: 'youssef.elamrani@cmc.ma',
       displayName: 'Youssef El Amrani',
+      cef: '2005122400210',
       groupeId: 'grp-digital-1',
       filiereId: 'fil-digital-dev',
+      filiereLabel: 'Développement Digital',
       poleId: 'pole-digital',
+      anneeFormation: 2 as const,
     },
     formateur: {
       uid: 'form-001',

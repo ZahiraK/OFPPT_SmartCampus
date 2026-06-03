@@ -1,0 +1,73 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isFormateur() {
+      return isSignedIn() && userDoc().role == 'formateur';
+    }
+
+    function isAdmin() {
+      return isSignedIn() && userDoc().role in ['admin', 'chefpole', 'gestionnaire'];
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn() && request.auth.uid == userId;
+      allow write: if isAdmin();
+    }
+
+    match /moduleGrades/{gradeId} {
+      allow read: if isSignedIn() && (
+        (resource.data.stagiaireId == request.auth.uid && resource.data.published == true)
+        || isFormateur()
+        || isAdmin()
+      );
+      allow create, update: if isFormateur() || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /demandes/{demandeId} {
+      allow create: if isSignedIn()
+        && request.resource.data.stagiaireId == request.auth.uid;
+      allow read: if isSignedIn() && (
+        resource.data.stagiaireId == request.auth.uid
+        || isFormateur()
+        || isAdmin()
+      );
+      allow update: if isAdmin()
+        || (isFormateur()
+          && resource.data.formateurId == request.auth.uid
+          && resource.data.gradeReclamation != null);
+      allow delete: if isAdmin();
+    }
+
+    match /cours/{fileId} {
+      allow read: if isSignedIn() && (
+        isFormateur()
+        || isAdmin()
+        || (
+          resource.data.visibility == 'groupe'
+          && resource.data.poleId == userDoc().poleId
+          && (!('groupeId' in resource.data) || resource.data.groupeId == userDoc().groupeId)
+        )
+        || (
+          resource.data.visibility == 'personnel'
+          && resource.data.targetStagiaireId == request.auth.uid
+        )
+      );
+      allow create, update: if isFormateur() || isAdmin();
+      allow delete: if isFormateur() || isAdmin();
+    }
+
+    match /{collection}/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isFormateur() || isAdmin();
+    }
+  }
+}

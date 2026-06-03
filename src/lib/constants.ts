@@ -1,4 +1,4 @@
-import type { Role } from '@/types';
+import type { AnneeFormation, Role } from '@/types';
 
 export const APP_VERSION = '1.0.0';
 
@@ -45,6 +45,70 @@ export const TIME_SLOTS = Array.from({ length: 11 }, (_, i) => 8 + i);
 
 export const DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'] as const;
 
+export const DEMO_GROUPE_ID = 'grp-digital-1';
+
+export const ACADEMIC_YEAR = '2025-2026';
+
+/** Catalogue modules pour saisie formateur (notes OFPPT) */
+export interface ModuleCatalogItem {
+  id: string;
+  code: string;
+  name: string;
+  poleId?: string;
+  /** Si le code ne suit pas M1xx/M2xx (ex. EGTSA206) */
+  anneeFormation?: AnneeFormation;
+}
+
+const POLE_DIGITAL = 'pole-digital';
+
+function catalogModule(
+  code: string,
+  name: string,
+  extra?: Pick<ModuleCatalogItem, 'anneeFormation'>
+): ModuleCatalogItem {
+  return {
+    id: `mod-${code.toLowerCase()}`,
+    code,
+    name,
+    poleId: POLE_DIGITAL,
+    ...extra,
+  };
+}
+
+/** Codes M1xx = 1ère année, M2xx = 2ème année (voir moduleYear.ts) */
+export const MODULE_CATALOG: ModuleCatalogItem[] = [
+  catalogModule('M101', 'Se situer au regard du métier et de la démarche de formation'),
+  catalogModule('M102', 'Acquérir les bases de l’algorithmique'),
+  catalogModule('M103', 'Programmer en Orienté Objet'),
+  catalogModule('M104', 'Développer des sites web statiques'),
+  catalogModule('M105', 'Programmer en JavaScript'),
+  catalogModule('M106', 'Manipuler des bases de données'),
+  catalogModule('M107', 'Développer des sites web dynamiques'),
+  catalogModule('M108', 'S’initier à la sécurité des systèmes d’information'),
+  catalogModule('EGTSA206', 'Culture et techniques avancées du numérique', {
+    anneeFormation: 1,
+  }),
+  catalogModule('M201', 'Préparation d’un projet web'),
+  catalogModule('M202', 'Approche agile'),
+  catalogModule('M203', 'Gestion des données'),
+  catalogModule('M204', 'Développement front-end'),
+  catalogModule('M205', 'Développement back-end'),
+  catalogModule('M206', 'Création d’une application Cloud native'),
+  catalogModule('M207', 'Projet de synthèse'),
+  catalogModule('M208', 'Intégration du milieu professionnel'),
+];
+
+export function getModuleCatalogItem(code: string): ModuleCatalogItem | undefined {
+  return MODULE_CATALOG.find((m) => m.code === code);
+}
+
+/** Module démo par défaut (saisie notes / cours) */
+export const DEMO_MODULE = getModuleCatalogItem('M205')!;
+
+export const FILIERE_LABELS: Record<string, string> = {
+  'fil-digital-dev': 'Développement Digital',
+};
+
 export const COLLECTIONS = {
   users: 'users',
   poles: 'poles',
@@ -54,6 +118,7 @@ export const COLLECTIONS = {
   sessions: 'sessions',
   presences: 'presences',
   notes: 'notes',
+  moduleGrades: 'moduleGrades',
   demandes: 'demandes',
   lostItems: 'lostItems',
   terrains: 'terrains',

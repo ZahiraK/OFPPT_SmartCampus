@@ -12,6 +12,7 @@ import { EdtPage } from '@/pages/stagiaire/EdtPage';
 import { PresencePage } from '@/pages/stagiaire/PresencePage';
 import { NotesPage as StagNotesPage } from '@/pages/stagiaire/NotesPage';
 import { CoursPage } from '@/pages/stagiaire/CoursPage';
+import { EvenementsPage as StagEvenementsPage } from '@/pages/stagiaire/EvenementsPage';
 import { DemandesPage as StagDemandesPage } from '@/pages/stagiaire/DemandesPage';
 import { TerrainPage } from '@/pages/stagiaire/TerrainPage';
 import { LostFoundPage } from '@/pages/stagiaire/LostFoundPage';
@@ -21,6 +22,7 @@ import { PresenceSessionPage } from '@/pages/formateur/PresenceSessionPage';
 import { NotesPage as FormNotesPage } from '@/pages/formateur/NotesPage';
 import { UploadCoursPage } from '@/pages/formateur/UploadCoursPage';
 import { AbsencesPage as FormAbsencesPage } from '@/pages/formateur/AbsencesPage';
+import { ReclamationsPage } from '@/pages/formateur/ReclamationsPage';
 
 import { AdminDashboard } from '@/pages/admin/DashboardPage';
 import { EdtBuilderPage } from '@/pages/admin/EdtBuilderPage';
@@ -95,6 +97,7 @@ const router = createBrowserRouter([
           { path: 'presence', element: <PresencePage /> },
           { path: 'notes', element: <StagNotesPage /> },
           { path: 'cours', element: <CoursPage /> },
+          { path: 'evenements', element: <StagEvenementsPage /> },
           { path: 'demandes', element: <StagDemandesPage /> },
           { path: 'terrain', element: <TerrainPage /> },
           { path: 'lost-found', element: <LostFoundPage /> },
@@ -113,6 +116,7 @@ const router = createBrowserRouter([
           { path: 'classes/:classId', element: <ClassDashboardPage /> },
           { path: 'presence', element: <PresenceSessionPage /> },
           { path: 'notes', element: <FormNotesPage /> },
+          { path: 'reclamations', element: <ReclamationsPage /> },
           { path: 'upload', element: <UploadCoursPage /> },
           { path: 'absences', element: <FormAbsencesPage /> },
         ],

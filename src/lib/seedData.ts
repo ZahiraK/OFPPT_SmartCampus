@@ -51,6 +51,13 @@ export async function seedDatabase(): Promise<{ ok: boolean; message: string }> 
     batch.set(doc(db, COLLECTIONS.filieres, fil.id), fil);
   }
 
+  batch.set(doc(db, COLLECTIONS.groupes, 'grp-digital-1'), {
+    id: 'grp-digital-1',
+    name: 'Groupe Digital 1',
+    filiereId: 'fil-digital-dev',
+    poleId: 'pole-digital',
+  });
+
   FILIERES.forEach((fil) => {
     for (let g = 1; g <= 3; g++) {
       const id = `grp-${fil.id}-${g}`;
@@ -63,6 +70,12 @@ export async function seedDatabase(): Promise<{ ok: boolean; message: string }> 
     }
   });
 
+  const demoCefs = [
+    '2005122400210',
+    '2004081300375',
+    '2007032100116',
+    '2006110600190',
+  ];
   STAGIAIRE_NAMES.forEach((name, i) => {
     const id = `stag-${String(i + 1).padStart(3, '0')}`;
     batch.set(doc(db, COLLECTIONS.users, id), {
@@ -70,9 +83,12 @@ export async function seedDatabase(): Promise<{ ok: boolean; message: string }> 
       role: 'stagiaire',
       displayName: name,
       email: `${name.split(' ')[0].toLowerCase()}.${name.split(' ')[1]?.toLowerCase() ?? 'cmc'}@cmc.ma`,
-      groupeId: 'grp-fil-digital-dev-1',
+      groupeId: i < 4 ? 'grp-digital-1' : 'grp-fil-digital-dev-1',
       filiereId: 'fil-digital-dev',
       poleId: 'pole-digital',
+      cef: demoCefs[i] ?? undefined,
+      anneeFormation: i === 1 ? 1 : 2,
+      filiereLabel: 'Développement Digital',
     });
   });
 

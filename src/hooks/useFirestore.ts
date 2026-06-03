@@ -27,23 +27,46 @@ function mapDoc<T>(data: DocumentData, id: string): T {
   if (mapped.createdAt) mapped.createdAt = toDate(mapped.createdAt);
   if (mapped.timestamp) mapped.timestamp = toDate(mapped.timestamp);
   if (mapped.uploadDate) mapped.uploadDate = toDate(mapped.uploadDate);
+  if (mapped.updatedAt) mapped.updatedAt = toDate(mapped.updatedAt);
   return mapped as T;
 }
+
+export type UseCollectionOptions<T> = {
+  postFilter?: (item: T) => boolean;
+};
 
 export function useCollection<T>(
   collectionName: string,
   constraints: QueryConstraint[] = [],
-  enabled = true
+  enabled = true,
+  options?: UseCollectionOptions<T>
 ) {
   const [data, setData] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [demoTick, setDemoTick] = useState(0);
+
+  useEffect(() => {
+    if (!isDemoMode) return;
+    const onRefresh = () => setDemoTick((n) => n + 1);
+    window.addEventListener('cmc-grades-updated', onRefresh);
+    window.addEventListener('cmc-cours-updated', onRefresh);
+    window.addEventListener('cmc-demandes-updated', onRefresh);
+    return () => {
+      window.removeEventListener('cmc-grades-updated', onRefresh);
+      window.removeEventListener('cmc-cours-updated', onRefresh);
+      window.removeEventListener('cmc-demandes-updated', onRefresh);
+    };
+  }, []);
 
   useEffect(() => {
     if (!enabled) return;
 
+    const applyFilter = (items: T[]) =>
+      options?.postFilter ? items.filter(options.postFilter) : items;
+
     if (isDemoMode) {
-      const demo = getDemoCollection<T>(collectionName);
+      const demo = applyFilter(getDemoCollection<T>(collectionName));
       setData(demo);
       setLoading(false);
       return;
@@ -54,7 +77,7 @@ export function useCollection<T>(
     const unsub = onSnapshot(
       q,
       (snap) => {
-        setData(snap.docs.map((d) => mapDoc<T>(d.data(), d.id)));
+        setData(applyFilter(snap.docs.map((d) => mapDoc<T>(d.data(), d.id))));
         setLoading(false);
         setError(null);
       },
@@ -64,7 +87,13 @@ export function useCollection<T>(
       }
     );
     return () => unsub();
-  }, [collectionName, enabled, JSON.stringify(constraints.map((c) => String(c)))]);
+  }, [
+    collectionName,
+    enabled,
+    demoTick,
+    JSON.stringify(constraints.map((c) => String(c))),
+    options?.postFilter,
+  ]);
 
   return { data, loading, error };
 }

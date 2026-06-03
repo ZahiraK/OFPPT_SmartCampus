@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -15,13 +16,18 @@ import {
   UserX,
   Wrench,
   PartyPopper,
+  MessageSquareWarning,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Avatar } from '@/components/ui/Avatar';
 import { useAuth } from '@/hooks/useAuth';
+import { useCollection } from '@/hooks/useFirestore';
+import { useStagiaireGrades } from '@/hooks/useStagiaireGrades';
+import { isGradeReclamationForFormateur } from '@/lib/demandesService';
+import { hasUnreadGrades } from '@/lib/stagiaireGrades';
 import { t } from '@/lib/i18n';
-import { APP_VERSION } from '@/lib/constants';
-import type { Role } from '@/types';
+import { APP_VERSION, COLLECTIONS } from '@/lib/constants';
+import type { Demande, Role } from '@/types';
 import logoIcon from '@/assets/logo-icon.png';
 
 const NAV_BY_ROLE: Record<Role, { to: string; label: string; icon: React.ElementType }[]> = {
@@ -31,6 +37,7 @@ const NAV_BY_ROLE: Record<Role, { to: string; label: string; icon: React.Element
     { to: '/stagiaire/presence', label: t.nav.presence, icon: ClipboardCheck },
     { to: '/stagiaire/notes', label: t.nav.notes, icon: GraduationCap },
     { to: '/stagiaire/cours', label: t.nav.cours, icon: BookOpen },
+    { to: '/stagiaire/evenements', label: t.nav.evenementsCmc, icon: PartyPopper },
     { to: '/stagiaire/demandes', label: t.nav.demandes, icon: FileText },
     { to: '/stagiaire/terrain', label: t.nav.terrain, icon: MapPin },
     { to: '/stagiaire/lost-found', label: t.nav.lostFound, icon: Search },
@@ -39,6 +46,11 @@ const NAV_BY_ROLE: Record<Role, { to: string; label: string; icon: React.Element
     { to: '/formateur/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
     { to: '/formateur/presence', label: t.nav.presenceSession, icon: ClipboardCheck },
     { to: '/formateur/notes', label: t.nav.notes, icon: GraduationCap },
+    {
+      to: '/formateur/reclamations',
+      label: t.nav.reclamationsNotes,
+      icon: MessageSquareWarning,
+    },
     { to: '/formateur/upload', label: t.nav.uploadCours, icon: Upload },
     { to: '/formateur/absences', label: t.nav.absences, icon: UserX },
   ],
@@ -68,8 +80,26 @@ interface SidebarProps {
 
 export function Sidebar({ role, displayName, open, onClose }: SidebarProps) {
   const items = NAV_BY_ROLE[role];
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { data: publishedGrades } = useStagiaireGrades(role === 'stagiaire');
+  const notesUnread = role === 'stagiaire' && hasUnreadGrades(publishedGrades);
+
+  const reclamationFilter = useCallback(
+    (d: Demande) =>
+      !!user?.uid && isGradeReclamationForFormateur(d, user.uid, user.poleId),
+    [user?.uid, user?.poleId]
+  );
+  const { data: formateurReclamations } = useCollection<Demande>(
+    COLLECTIONS.demandes,
+    [],
+    role === 'formateur' && !!user,
+    { postFilter: reclamationFilter }
+  );
+  const pendingReclamations =
+    role === 'formateur'
+      ? formateurReclamations.filter((d) => d.status === 'pending').length
+      : 0;
 
   const handleLogout = async () => {
     onClose();
@@ -122,7 +152,18 @@ export function Sidebar({ role, displayName, open, onClose }: SidebarProps) {
                 }
               >
                 <item.icon size={18} />
-                {item.label}
+                <span className="flex-1">{item.label}</span>
+                {item.to === '/stagiaire/notes' && notesUnread && (
+                  <span className="w-2 h-2 rounded-full bg-danger shrink-0" title="Notes mises à jour" />
+                )}
+                {item.to === '/formateur/reclamations' && pendingReclamations > 0 && (
+                  <span
+                    className="min-w-[1.25rem] h-5 px-1 rounded-full bg-warning text-white text-[10px] font-bold flex items-center justify-center shrink-0"
+                    title="Réclamations en attente"
+                  >
+                    {pendingReclamations}
+                  </span>
+                )}
               </NavLink>
               {i < items.length - 1 && <div className="h-px bg-neutral-100 mx-5" />}
             </div>
