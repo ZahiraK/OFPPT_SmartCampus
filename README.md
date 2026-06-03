@@ -30,9 +30,20 @@ Ouvrir [http://localhost:5173](http://localhost:5173)
 
 En mode démo (`apiKey: REPLACE` dans `src/lib/firebase.ts`), les données sont servies localement. Remplacez la config Firebase pour activer Auth/Firestore réels.
 
+## Notes (OFPPT — M1xx / M2xx)
+
+- **Formateur** : import du **fichier de notes** OFPPT (export Excel de l’autre application), lignes reliées au groupe par ordre, brouillon/publication en un clic.
+- **Stagiaire** : ne voit que ses notes **publiées** (filtrage par `stagiaireId` + `published`). Onglets **1ère / 2ème année**, moyenne annuelle et **relevé de notes** Excel par année de formation.
+- Formules : moyenne CC = moyenne(CC1, CC2, CC3) avec « Absent » = 0 ; moyenne module = (moy. CC + EFM/2) / 2.
+
+## Cours / TP / Corrections
+
+- Fichiers scopés par **pôle** et **groupe**.
+- Corrections **communes** (groupe) ou **personnelles** (code source — un seul stagiaire).
+
 ## Seed Firestore
 
-En développement, cliquez sur **Seed DB** (coin bas-gauche) pour initialiser Firestore une fois la config Firebase est renseignée.
+En développement, cliquez sur **Seed DB** (coin bas-gauche) pour initialiser Firestore une fois la config Firebase est renseignée. Déployez `firestore.rules` pour les règles de confidentialité en production.
 
 ## Structure
 

@@ -17,20 +17,20 @@ export function AppShell({ role }: AppShellProps) {
   if (!user) return null;
 
   return (
-    <div className="flex min-h-screen">
+    <div className="min-h-screen">
       <Sidebar
         role={role}
         displayName={user.displayName}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
       />
-      <div className="flex-1 flex flex-col min-w-0 lg:ml-0">
+      <div className="flex flex-col min-h-screen min-w-0 lg:ml-[var(--sidebar-width)]">
         <Topbar
           displayName={user.displayName}
           photoURL={user.photoURL}
           onMenuClick={() => setSidebarOpen(true)}
         />
-        <main className="flex-1 p-4 lg:p-6 overflow-auto">
+        <main className="flex-1 p-4 lg:p-6">
           <Outlet />
         </main>
       </div>

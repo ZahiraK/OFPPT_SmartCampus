@@ -20,7 +20,9 @@ export const t = {
     edt: 'Emploi du temps',
     presence: 'Présence',
     notes: 'Notes',
+    reclamationsNotes: 'Réclamations notes',
     cours: 'Cours',
+    evenementsCmc: 'Événements CMC',
     demandes: 'Demandes',
     terrain: 'Terrains',
     lostFound: 'Objets trouvés',
@@ -55,11 +57,19 @@ export const t = {
   presence: {
     presentiel: 'Présentiel',
     enLigne: 'En Ligne',
-    historique: 'Historique',
-    launchDetection: 'Lancer la détection',
+    historique: 'Mes présences',
+    launchDetection: 'Scanner un stagiaire',
     confirmed: 'Présence confirmée',
-    enterCode: 'Entrez le code à 4 chiffres',
-    reverification: 'Re-vérification requise',
+    stagiaireInfo:
+      'Votre présence est enregistrée par le formateur : scan facial en classe (présentiel) ou case cochée sur la liste (cours en ligne). Consultez ci-dessous votre historique.',
+    formateurScanInfo:
+      'Placez la caméra face au stagiaire à l\'entrée. Chaque visage reconnu est marqué présent automatiquement dans la liste.',
+    formateurOnlineInfo:
+      'Cochez les stagiaires présents comme en classe, sans scan facial ni code. Utilisez « Tous présents » ou cochez ligne par ligne.',
+    markedPresent: 'marqué présent',
+    alreadyPresent: 'déjà présent',
+    scanFailed: 'Visage non reconnu — réessayez ou marquez manuellement',
+    myActivities: 'Consultez ici vos présences et absences',
   },
   status: {
     present: 'Présent',

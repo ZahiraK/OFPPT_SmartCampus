@@ -1,5 +1,8 @@
 export type Role = 'stagiaire' | 'formateur' | 'admin' | 'chefpole' | 'gestionnaire';
 
+/** 1 = 1ère année de formation, 2 = 2ème année */
+export type AnneeFormation = 1 | 2;
+
 export interface User {
   uid: string;
   role: Role;
@@ -9,6 +12,12 @@ export interface User {
   poleId?: string;
   groupeId?: string;
   filiereId?: string;
+  /** Identifiant OFPPT (CEF) — utilisé pour import/export notes */
+  cef?: string;
+  /** Année de formation en cours (1ère ou 2ème année) */
+  anneeFormation?: AnneeFormation;
+  /** Libellé filière affiché sur le relevé */
+  filiereLabel?: string;
 }
 
 export interface Pole {
@@ -58,19 +67,57 @@ export interface Presence {
   id?: string;
   stagiaireId: string;
   sessionId: string;
+  moduleName?: string;
   status: 'présent' | 'absent';
   method: 'facial' | 'code' | 'manual';
   timestamp: Date;
 }
 
+/** Élément de note contesté dans une réclamation */
+export type ReclamationTarget =
+  | 'cc1'
+  | 'cc2'
+  | 'cc3'
+  | 'efm'
+  | 'moyenne_controles'
+  | 'moyenne_module'
+  | 'autre';
+
+export interface GradeReclamationSnapshot {
+  cc1: string;
+  cc2: string;
+  cc3: string;
+  efm: string;
+  moyenneControles: string;
+  moyenneModule: string;
+}
+
+export interface GradeReclamationMeta {
+  gradeId: string;
+  moduleCode: string;
+  moduleName: string;
+  academicYear: string;
+  anneeFormation: AnneeFormation;
+  target: ReclamationTarget;
+  snapshot: GradeReclamationSnapshot;
+}
+
 export interface Demande {
   id: string;
   stagiaireId: string;
+  stagiaireName?: string;
   type: string;
   message: string;
   status: 'pending' | 'processing' | 'closed' | 'rejected';
   adminReply?: string;
+  formateurReply?: string;
   createdAt: Date;
+  /** Formateur ayant publié la note contestée */
+  formateurId?: string;
+  groupeId?: string;
+  poleId?: string;
+  /** Rempli lorsque type = Réclamation liée à une note publiée */
+  gradeReclamation?: GradeReclamationMeta;
 }
 
 export interface LostItem {
@@ -83,6 +130,7 @@ export interface LostItem {
   createdAt?: Date;
 }
 
+/** @deprecated Utiliser ModuleGrade — conservé pour compatibilité seed */
 export interface Note {
   id?: string;
   stagiaireId: string;
@@ -93,6 +141,51 @@ export interface Note {
   formateurId: string;
   date: Date;
   appreciation?: string;
+}
+
+export type CcAbsentSlot = 'cc2' | 'cc3';
+
+export interface StagiaireRef {
+  id: string;
+  cef: string;
+  nom: string;
+  prenom: string;
+  name: string;
+  groupeId: string;
+  poleId: string;
+  anneeFormation: AnneeFormation;
+  cin?: string;
+  absences?: number;
+  justified?: number;
+}
+
+export interface ModuleGrade {
+  id?: string;
+  cef: string;
+  stagiaireId: string;
+  moduleId: string;
+  moduleCode: string;
+  moduleName: string;
+  /** 1ère ou 2ème année de formation */
+  anneeFormation: AnneeFormation;
+  /** Année scolaire ex. 2025-2026 */
+  academicYear: string;
+  groupeId: string;
+  poleId: string;
+  cc1: number | null;
+  cc2: number | null;
+  cc3: number | null;
+  efm: number | null;
+  /** Absent sans justificatif → 0 dans la moyenne */
+  cc1Absent?: boolean;
+  cc2Absent?: boolean;
+  cc3Absent?: boolean;
+  efmAbsent?: boolean;
+  moyenneControles: number | null;
+  moyenneModule: number | null;
+  published: boolean;
+  formateurId: string;
+  updatedAt: Date;
 }
 
 export interface Reservation {
@@ -111,14 +204,24 @@ export interface Terrain {
   available: boolean;
 }
 
+export type CoursVisibility = 'groupe' | 'personnel';
+
 export interface CoursFile {
   id: string;
   moduleId: string;
+  moduleName?: string;
   name: string;
   type: 'cours' | 'tp' | 'correction';
   uploadDate: Date;
   formateurName: string;
+  formateurId?: string;
   url?: string;
+  poleId: string;
+  groupeId?: string;
+  tpRef?: string;
+  sessionLabel?: string;
+  visibility: CoursVisibility;
+  targetStagiaireId?: string;
 }
 
 export interface Evenement {
@@ -127,6 +230,8 @@ export interface Evenement {
   date: Date;
   poleId?: string;
   description: string;
+  /** Lieu ou salle (optionnel) */
+  location?: string;
 }
 
 export interface Paiement {

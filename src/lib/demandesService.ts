@@ -1,0 +1,151 @@
+import { doc, setDoc, Timestamp } from 'firebase/firestore';
+import { db, isDemoMode } from '@/lib/firebase';
+import { COLLECTIONS } from '@/lib/constants';
+import { getDemoCollection } from '@/lib/demoData';
+import { loadStoredDemandes, saveStoredDemandes, reviveDates } from '@/lib/demoStorage';
+import type { Demande, GradeReclamationMeta } from '@/types';
+
+export interface CreateDemandeInput {
+  stagiaireId: string;
+  stagiaireName?: string;
+  type: string;
+  message: string;
+  gradeReclamation?: GradeReclamationMeta;
+  formateurId?: string;
+  groupeId?: string;
+  poleId?: string;
+}
+
+export interface UpdateDemandeInput {
+  status?: Demande['status'];
+  formateurReply?: string;
+  adminReply?: string;
+}
+
+function getAllDemandes(): Demande[] {
+  const base = getDemoCollection<Demande>(COLLECTIONS.demandes);
+  if (!isDemoMode) return base;
+  const stored = reviveDates<Demande>(loadStoredDemandes<Demande>(), ['createdAt']);
+  const map = new Map(base.map((d) => [d.id, d]));
+  for (const d of stored) map.set(d.id, d);
+  return [...map.values()];
+}
+
+export function getDemandesForStagiaire(stagiaireId: string): Demande[] {
+  return getAllDemandes()
+    .filter((d) => d.stagiaireId === stagiaireId)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+export function isGradeReclamationForFormateur(
+  d: Demande,
+  formateurId: string,
+  poleId?: string
+): boolean {
+  if (d.type !== 'Réclamation' || !d.gradeReclamation) return false;
+  if (d.formateurId) return d.formateurId === formateurId;
+  return !!poleId && d.poleId === poleId;
+}
+
+export function getGradeReclamationsForFormateur(
+  formateurId: string,
+  poleId?: string
+): Demande[] {
+  return getAllDemandes()
+    .filter((d) => isGradeReclamationForFormateur(d, formateurId, poleId))
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+export function countPendingGradeReclamations(
+  formateurId: string,
+  poleId?: string
+): number {
+  return getGradeReclamationsForFormateur(formateurId, poleId).filter(
+    (d) => d.status === 'pending'
+  ).length;
+}
+
+export async function createDemande(input: CreateDemandeInput): Promise<Demande> {
+  const id = `dem-${Date.now()}`;
+  const demande: Demande = {
+    id,
+    stagiaireId: input.stagiaireId,
+    stagiaireName: input.stagiaireName,
+    type: input.type,
+    message: input.message.trim(),
+    status: 'pending',
+    createdAt: new Date(),
+    gradeReclamation: input.gradeReclamation,
+    formateurId: input.formateurId,
+    groupeId: input.groupeId,
+    poleId: input.poleId,
+  };
+
+  if (isDemoMode) {
+    const stored = loadStoredDemandes<Demande>();
+    saveStoredDemandes([
+      ...stored,
+      {
+        ...demande,
+        createdAt: demande.createdAt.toISOString(),
+      },
+    ]);
+    window.dispatchEvent(new Event('cmc-demandes-updated'));
+    return demande;
+  }
+
+  await setDoc(doc(db, COLLECTIONS.demandes, id), {
+    ...demande,
+    createdAt: Timestamp.fromDate(demande.createdAt),
+  });
+  return demande;
+}
+
+function persistDemandeUpdate(demande: Demande): void {
+  const stored = loadStoredDemandes<Record<string, unknown>>();
+  const serialized: Record<string, unknown> = {
+    ...demande,
+    createdAt:
+      demande.createdAt instanceof Date
+        ? demande.createdAt.toISOString()
+        : demande.createdAt,
+  };
+  const idx = stored.findIndex((s) => s.id === demande.id);
+  if (idx >= 0) stored[idx] = serialized;
+  else stored.push(serialized);
+  saveStoredDemandes(stored);
+  window.dispatchEvent(new Event('cmc-demandes-updated'));
+}
+
+export async function updateDemande(
+  id: string,
+  patch: UpdateDemandeInput
+): Promise<Demande | null> {
+  const all = getAllDemandes();
+  const existing = all.find((d) => d.id === id);
+  if (!existing) return null;
+
+  const updated: Demande = {
+    ...existing,
+    ...patch,
+    formateurReply: patch.formateurReply?.trim() ?? existing.formateurReply,
+    adminReply: patch.adminReply?.trim() ?? existing.adminReply,
+  };
+
+  if (isDemoMode) {
+    persistDemandeUpdate(updated);
+    return updated;
+  }
+
+  await setDoc(
+    doc(db, COLLECTIONS.demandes, id),
+    {
+      ...updated,
+      createdAt: Timestamp.fromDate(
+        updated.createdAt instanceof Date ? updated.createdAt : new Date(updated.createdAt)
+      ),
+    },
+    { merge: true }
+  );
+  return updated;
+}

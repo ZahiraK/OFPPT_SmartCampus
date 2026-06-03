@@ -8,8 +8,24 @@ import type {
   CoursFile,
   Paiement,
   Evenement,
+  ModuleGrade,
+  StagiaireRef,
+  Groupe,
 } from '@/types';
-import { COLLECTIONS } from './constants';
+import {
+  ACADEMIC_YEAR,
+  COLLECTIONS,
+  DEMO_GROUPE_ID,
+  DEMO_MODULE,
+  getModuleCatalogItem,
+} from './constants';
+import { computeModuleGradeFields } from './grades';
+import {
+  loadStoredCours,
+  loadStoredDemandes,
+  loadStoredGrades,
+  reviveDates,
+} from './demoStorage';
 
 const now = new Date();
 const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0);
@@ -17,8 +33,8 @@ const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0);
 const sessions: Session[] = [
   {
     id: 'sess-1',
-    moduleId: 'mod-web',
-    moduleName: 'Développement Web',
+    moduleId: DEMO_MODULE.id,
+    moduleName: DEMO_MODULE.name,
     formateurId: 'form-001',
     formateurName: 'Karim Bennani',
     groupeId: 'grp-digital-1',
@@ -30,8 +46,8 @@ const sessions: Session[] = [
   },
   {
     id: 'sess-2',
-    moduleId: 'mod-db',
-    moduleName: 'Bases de données',
+    moduleId: 'mod-m203',
+    moduleName: 'Gestion des données',
     formateurId: 'form-002',
     formateurName: 'Fatima Zahra',
     groupeId: 'grp-digital-1',
@@ -60,8 +76,8 @@ const notes: Note[] = [
   {
     id: 'n1',
     stagiaireId: 'stag-001',
-    moduleId: 'mod-web',
-    moduleName: 'Développement Web',
+    moduleId: DEMO_MODULE.id,
+    moduleName: DEMO_MODULE.name,
     type: 'Contrôle continu',
     value: 15,
     formateurId: 'form-001',
@@ -71,8 +87,8 @@ const notes: Note[] = [
   {
     id: 'n2',
     stagiaireId: 'stag-001',
-    moduleId: 'mod-web',
-    moduleName: 'Développement Web',
+    moduleId: DEMO_MODULE.id,
+    moduleName: DEMO_MODULE.name,
     type: 'Projet',
     value: 17,
     formateurId: 'form-001',
@@ -82,8 +98,8 @@ const notes: Note[] = [
   {
     id: 'n3',
     stagiaireId: 'stag-001',
-    moduleId: 'mod-db',
-    moduleName: 'Bases de données',
+    moduleId: 'mod-m203',
+    moduleName: 'Gestion des données',
     type: 'Examen',
     value: 13,
     formateurId: 'form-002',
@@ -97,6 +113,7 @@ const presences: Presence[] = [
     id: 'p1',
     stagiaireId: 'stag-001',
     sessionId: 'sess-1',
+    moduleName: 'Développement Web',
     status: 'présent',
     method: 'facial',
     timestamp: new Date(now.getTime() - 2 * 86400000),
@@ -105,9 +122,28 @@ const presences: Presence[] = [
     id: 'p2',
     stagiaireId: 'stag-001',
     sessionId: 'sess-2',
+    moduleName: 'Bases de données',
     status: 'absent',
-    method: 'code',
+    method: 'manual',
     timestamp: new Date(now.getTime() - 1 * 86400000),
+  },
+  {
+    id: 'p3',
+    stagiaireId: 'stag-001',
+    sessionId: 'sess-3',
+    moduleName: 'Développer en front-end',
+    status: 'présent',
+    method: 'facial',
+    timestamp: new Date(now.getTime() - 5 * 86400000),
+  },
+  {
+    id: 'p4',
+    stagiaireId: 'stag-001',
+    sessionId: 'sess-online',
+    moduleName: 'Anglais technique',
+    status: 'présent',
+    method: 'manual',
+    timestamp: new Date(now.getTime() - 3 * 86400000),
   },
 ];
 
@@ -123,10 +159,33 @@ const demandes: Demande[] = [
   {
     id: 'd2',
     stagiaireId: 'stag-001',
+    stagiaireName: 'Youssef El Amrani',
     type: 'Réclamation',
-    message: 'Erreur sur ma note de contrôle',
+    message:
+      'Réclamation de note — M205 (Développement Web Full Stack)\n' +
+      'Année : 2025-2026 · Élément contesté : Contrôle continu 2 (CC2)\n\n' +
+      'Motif :\nJe pense que ma note CC2 ne correspond pas à ma copie corrigée en classe.',
     status: 'pending',
     createdAt: new Date(now.getTime() - 1 * 86400000),
+    formateurId: 'form-001',
+    groupeId: DEMO_GROUPE_ID,
+    poleId: 'pole-digital',
+    gradeReclamation: {
+      gradeId: 'stag-001_M205_a2',
+      moduleCode: 'M205',
+      moduleName: 'Développement Web Full Stack',
+      academicYear: '2025-2026',
+      anneeFormation: 2,
+      target: 'cc2',
+      snapshot: {
+        cc1: '14/20',
+        cc2: '11/20',
+        cc3: '13/20',
+        efm: '32/40',
+        moyenneControles: '12.67/20',
+        moyenneModule: '13.33/20',
+      },
+    },
   },
 ];
 
@@ -160,20 +219,177 @@ const terrains: Terrain[] = [
 const cours: CoursFile[] = [
   {
     id: 'c1',
-    moduleId: 'mod-web',
+    moduleId: DEMO_MODULE.id,
+    moduleName: DEMO_MODULE.name,
     name: 'Introduction React.pdf',
     type: 'cours',
     uploadDate: new Date(now.getTime() - 5 * 86400000),
     formateurName: 'Karim Bennani',
+    formateurId: 'form-001',
+    poleId: 'pole-digital',
+    groupeId: DEMO_GROUPE_ID,
+    visibility: 'groupe',
   },
   {
     id: 'c2',
-    moduleId: 'mod-web',
-    name: 'TP Hooks.zip',
+    moduleId: DEMO_MODULE.id,
+    moduleName: DEMO_MODULE.name,
+    name: 'TP3 — Hooks React.zip',
     type: 'tp',
     uploadDate: new Date(now.getTime() - 3 * 86400000),
     formateurName: 'Karim Bennani',
+    formateurId: 'form-001',
+    poleId: 'pole-digital',
+    groupeId: DEMO_GROUPE_ID,
+    sessionLabel: 'TP3 — Hooks',
+    visibility: 'groupe',
   },
+  {
+    id: 'c3',
+    moduleId: DEMO_MODULE.id,
+    moduleName: DEMO_MODULE.name,
+    name: 'Corrigé TP3 — classe.pdf',
+    type: 'correction',
+    uploadDate: new Date(now.getTime() - 2 * 86400000),
+    formateurName: 'Karim Bennani',
+    formateurId: 'form-001',
+    poleId: 'pole-digital',
+    groupeId: DEMO_GROUPE_ID,
+    tpRef: 'c2',
+    sessionLabel: 'TP3 — Hooks',
+    visibility: 'groupe',
+  },
+  {
+    id: 'c4',
+    moduleId: DEMO_MODULE.id,
+    moduleName: DEMO_MODULE.name,
+    name: 'Corrigé code source — Youssef.zip',
+    type: 'correction',
+    uploadDate: new Date(now.getTime() - 1 * 86400000),
+    formateurName: 'Karim Bennani',
+    formateurId: 'form-001',
+    poleId: 'pole-digital',
+    groupeId: DEMO_GROUPE_ID,
+    tpRef: 'c2',
+    visibility: 'personnel',
+    targetStagiaireId: 'stag-001',
+  },
+];
+
+function buildModuleGrade(
+  partial: Omit<ModuleGrade, 'moyenneControles' | 'moyenneModule' | 'updatedAt'> & {
+    updatedAt?: Date;
+  }
+): ModuleGrade {
+  const computed = computeModuleGradeFields(
+    partial.cc1,
+    partial.cc2,
+    partial.cc3,
+    partial.efm,
+    partial.cc2Absent,
+    partial.cc3Absent
+  );
+  return {
+    ...partial,
+    ...computed,
+    updatedAt: partial.updatedAt ?? new Date(),
+  };
+}
+
+const moduleGrades: ModuleGrade[] = [
+  buildModuleGrade({
+    id: 'stag-001_M101_a1',
+    cef: '2005122400210',
+    stagiaireId: 'stag-001',
+    moduleId: 'mod-m101',
+    moduleCode: 'M101',
+    moduleName: getModuleCatalogItem('M101')!.name,
+    anneeFormation: 1,
+    academicYear: '2024-2025',
+    groupeId: DEMO_GROUPE_ID,
+    poleId: 'pole-digital',
+    cc1: 14,
+    cc2: 15,
+    cc3: 14,
+    efm: 28,
+    published: true,
+    formateurId: 'form-001',
+    updatedAt: new Date(now.getTime() - 200 * 86400000),
+  }),
+  buildModuleGrade({
+    id: 'stag-001_M205_a2',
+    cef: '2005122400210',
+    stagiaireId: 'stag-001',
+    moduleId: DEMO_MODULE.id,
+    moduleCode: DEMO_MODULE.code,
+    moduleName: DEMO_MODULE.name,
+    anneeFormation: 2,
+    academicYear: ACADEMIC_YEAR,
+    groupeId: DEMO_GROUPE_ID,
+    poleId: 'pole-digital',
+    cc1: 20,
+    cc2: 16,
+    cc3: 17,
+    efm: 36.5,
+    published: true,
+    formateurId: 'form-001',
+  }),
+  buildModuleGrade({
+    id: 'stag-001_M203_a2',
+    cef: '2005122400210',
+    stagiaireId: 'stag-001',
+    moduleId: 'mod-m203',
+    moduleCode: 'M203',
+    moduleName: getModuleCatalogItem('M203')!.name,
+    anneeFormation: 2,
+    academicYear: ACADEMIC_YEAR,
+    groupeId: DEMO_GROUPE_ID,
+    poleId: 'pole-digital',
+    cc1: 17,
+    cc2: 18,
+    cc3: 16,
+    efm: 34,
+    published: true,
+    formateurId: 'form-001',
+    updatedAt: new Date(now.getTime() - 14 * 86400000),
+  }),
+  buildModuleGrade({
+    id: 'stag-001_M207_a2',
+    cef: '2005122400210',
+    stagiaireId: 'stag-001',
+    moduleId: 'mod-m207',
+    moduleCode: 'M207',
+    moduleName: getModuleCatalogItem('M207')!.name,
+    anneeFormation: 2,
+    academicYear: ACADEMIC_YEAR,
+    groupeId: DEMO_GROUPE_ID,
+    poleId: 'pole-digital',
+    cc1: 15,
+    cc2: null,
+    cc3: null,
+    efm: null,
+    published: true,
+    formateurId: 'form-001',
+    updatedAt: new Date(now.getTime() - 2 * 86400000),
+  }),
+  buildModuleGrade({
+    id: 'stag-002_M205_a2',
+    cef: '2004081300375',
+    stagiaireId: 'stag-002',
+    moduleId: DEMO_MODULE.id,
+    moduleCode: DEMO_MODULE.code,
+    moduleName: DEMO_MODULE.name,
+    anneeFormation: 2,
+    academicYear: ACADEMIC_YEAR,
+    groupeId: DEMO_GROUPE_ID,
+    poleId: 'pole-digital',
+    cc1: 18,
+    cc2: 19,
+    cc3: 17,
+    efm: 35.5,
+    published: false,
+    formateurId: 'form-001',
+  }),
 ];
 
 const paiements: Paiement[] = [
@@ -197,11 +413,47 @@ const paiements: Paiement[] = [
 
 const evenements: Evenement[] = [
   {
+    id: 'ev-past',
+    title: 'Portes ouvertes (passé)',
+    date: new Date(now.getTime() - 14 * 86400000),
+    description: 'Ne doit pas apparaître côté stagiaire',
+    location: 'Hall principal',
+  },
+  {
     id: 'ev1',
     title: 'Forum Emploi CMC',
     date: new Date(now.getTime() + 7 * 86400000),
     poleId: 'pole-digital',
-    description: 'Rencontre avec entreprises partenaires',
+    description: 'Rencontre avec entreprises partenaires du numérique. CV et entretiens flash.',
+    location: 'Amphithéâtre A',
+  },
+  {
+    id: 'ev2',
+    title: 'Journée sécurité au travail',
+    date: new Date(now.getTime() + 2 * 86400000),
+    description: 'Ateliers obligatoires pour tous les stagiaires. Inscription sur place.',
+    location: 'Espace vie campus',
+  },
+  {
+    id: 'ev3',
+    title: 'Tournoi inter-groupes',
+    date: new Date(now.getTime() + 21 * 86400000),
+    poleId: 'pole-digital',
+    description: 'Foot & e-sport — inscriptions par groupe avant le 15.',
+    location: 'Terrain sportif',
+  },
+  {
+    id: 'ev4',
+    title: 'Conférence IA & métiers du digital',
+    date: (() => {
+      const d = new Date();
+      d.setDate(d.getDate());
+      d.setHours(14, 0, 0, 0);
+      return d;
+    })(),
+    poleId: 'pole-digital',
+    description: 'Intervenant externe — places limitées.',
+    location: 'Salle multimédia 2',
   },
 ];
 
@@ -210,16 +462,86 @@ const activity = [
   { id: 'a2', text: 'Demande traitée — Attestation stagiaire', time: new Date(Date.now() - 3600000) },
 ];
 
-const STAGIAIRES = [
-  { id: 'stag-001', name: 'Youssef El Amrani', absences: 2, justified: 1 },
-  { id: 'stag-002', name: 'Sara Idrissi', absences: 0, justified: 0 },
-  { id: 'stag-003', name: 'Omar Benjelloun', absences: 5, justified: 2 },
-  { id: 'stag-004', name: 'Nadia Alaoui', absences: 1, justified: 1 },
+const DEMO_GROUPES: Groupe[] = [
+  {
+    id: DEMO_GROUPE_ID,
+    name: 'Groupe Digital 1',
+    filiereId: 'fil-digital-dev',
+    poleId: 'pole-digital',
+  },
+  {
+    id: 'grp-digital-2',
+    name: 'Groupe Digital 2',
+    filiereId: 'fil-digital-dev',
+    poleId: 'pole-digital',
+  },
 ];
+
+const STAGIAIRES: StagiaireRef[] = [
+  {
+    id: 'stag-001',
+    cef: '2005122400210',
+    nom: 'EL AMRANI',
+    prenom: 'YOUSSEF',
+    name: 'Youssef El Amrani',
+    groupeId: DEMO_GROUPE_ID,
+    poleId: 'pole-digital',
+    anneeFormation: 2,
+    absences: 2,
+    justified: 1,
+  },
+  {
+    id: 'stag-002',
+    cef: '2004081300375',
+    nom: 'HADDOU',
+    prenom: 'MOHAMED',
+    name: 'Sara Idrissi',
+    groupeId: DEMO_GROUPE_ID,
+    poleId: 'pole-digital',
+    anneeFormation: 1,
+    absences: 0,
+    justified: 0,
+  },
+  {
+    id: 'stag-003',
+    cef: '2007032100116',
+    nom: 'EL QOTOR',
+    prenom: 'INSSAF',
+    name: 'Omar Benjelloun',
+    groupeId: DEMO_GROUPE_ID,
+    poleId: 'pole-digital',
+    anneeFormation: 2,
+    absences: 5,
+    justified: 2,
+  },
+  {
+    id: 'stag-004',
+    cef: '2006110600190',
+    nom: 'RHATAY',
+    prenom: 'MALAK',
+    name: 'Nadia Alaoui',
+    groupeId: DEMO_GROUPE_ID,
+    poleId: 'pole-digital',
+    anneeFormation: 2,
+    absences: 1,
+    justified: 1,
+  },
+];
+
+function mergeByKey<T extends { id?: string }>(
+  base: T[],
+  stored: T[],
+  keyFn: (t: T) => string
+): T[] {
+  const map = new Map(base.map((item) => [keyFn(item), item]));
+  for (const item of stored) map.set(keyFn(item), item);
+  return [...map.values()];
+}
 
 const DEMO_MAP: Record<string, unknown[]> = {
   [COLLECTIONS.sessions]: sessions,
   [COLLECTIONS.notes]: notes,
+  [COLLECTIONS.moduleGrades]: moduleGrades,
   [COLLECTIONS.presences]: presences,
   [COLLECTIONS.demandes]: demandes,
   [COLLECTIONS.lostItems]: lostItems,
@@ -232,7 +554,31 @@ const DEMO_MAP: Record<string, unknown[]> = {
 };
 
 export function getDemoCollection<T>(name: string): T[] {
+  if (name === COLLECTIONS.moduleGrades) {
+    const stored = reviveDates<ModuleGrade>(loadStoredGrades<ModuleGrade>(), ['updatedAt']);
+    return mergeByKey(
+      moduleGrades,
+      stored,
+      (g) => g.id ?? `${g.stagiaireId}_${g.moduleCode}_a${g.anneeFormation ?? 2}`
+    ) as T[];
+  }
+  if (name === COLLECTIONS.cours) {
+    const stored = reviveDates<CoursFile>(loadStoredCours<CoursFile>(), ['uploadDate']);
+    return mergeByKey(cours, stored, (c) => c.id) as T[];
+  }
+  if (name === COLLECTIONS.demandes) {
+    const stored = reviveDates<Demande>(loadStoredDemandes<Demande>(), ['createdAt']);
+    return mergeByKey(demandes, stored, (d) => d.id) as T[];
+  }
   return (DEMO_MAP[name] ?? []) as T[];
+}
+
+export function getDemoStagiaires(): StagiaireRef[] {
+  return STAGIAIRES;
+}
+
+export function getDemoGroupesForPole(poleId: string): Groupe[] {
+  return DEMO_GROUPES.filter((g) => g.poleId === poleId);
 }
 
 export function getDemoSessionsForWeek(): Session[] {
