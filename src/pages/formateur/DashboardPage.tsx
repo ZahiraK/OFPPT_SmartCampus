@@ -1,47 +1,73 @@
-import { Users, UserX, Upload } from 'lucide-react';
+import { Users, UserX, Upload, LayoutGrid, TrendingUp } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
 import { StatCard } from '@/components/shared/StatCard';
-import { Spinner } from '@/components/ui/Spinner';
-import { useCollection } from '@/hooks/useFirestore';
-import { COLLECTIONS } from '@/lib/constants';
-import type { Session } from '@/types';
+import { ClassCard } from '@/components/formateur/ClassCard';
+import { getFormateurClasses, getFormateurGeneralStats } from '@/lib/formateurClasses';
+import { t } from '@/lib/i18n';
 
 export function FormateurDashboard() {
-  const { data: sessions, loading } = useCollection<Session>(COLLECTIONS.sessions);
-  const today = sessions.filter((s) => new Date(s.dateTime).toDateString() === new Date().toDateString());
-
-  if (loading) return <Spinner />;
+  const classes = getFormateurClasses();
+  const stats = getFormateurGeneralStats();
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-xl font-bold text-neutral-800">Tableau de bord formateur</h1>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <StatCard icon={<Users size={22} />} label="Stagiaires" value="24" />
-        <StatCard icon={<UserX size={22} />} label="Absences aujourd'hui" value="3" iconBg="bg-red-100 text-danger" />
-        <StatCard icon={<Upload size={22} />} label="Ressources uploadées" value="12" iconBg="bg-amber-100 text-warning" />
-      </div>
+    <div className="space-y-8">
       <div>
-        <h2 className="font-bold text-neutral-800 mb-3">Séances du jour</h2>
-        <div className="space-y-3">
-          {today.map((s) => (
-            <Card key={s.id}>
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="font-bold">{s.moduleName}</p>
-                  <p className="text-sm text-neutral-500">{s.groupeId} · {s.salle}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm font-medium text-primary-400">
-                    {new Date(s.dateTime).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
-                  </p>
-                  <Badge variant="info">{s.type}</Badge>
-                </div>
-              </div>
-            </Card>
+        <h1 className="text-xl font-bold text-neutral-800">{t.formateur.dashboardTitle}</h1>
+        <p className="text-sm text-neutral-500 mt-1">{t.formateur.dashboardSubtitle}</p>
+      </div>
+
+      <section>
+        <h2 className="text-sm font-semibold text-neutral-500 uppercase tracking-wide mb-4">
+          {t.formateur.generalStats}
+        </h2>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard
+            icon={<LayoutGrid size={22} />}
+            label={t.formateur.myClasses}
+            value={String(stats.classCount)}
+            iconBg="bg-primary-100 text-primary-500"
+          />
+          <StatCard
+            icon={<Users size={22} />}
+            label="Stagiaires (total)"
+            value={String(stats.totalStagiaires)}
+          />
+          <StatCard
+            icon={<TrendingUp size={22} />}
+            label="Taux présence moyen"
+            value={`${stats.avgPresence}%`}
+            iconBg="bg-green-100 text-success"
+          />
+          <StatCard
+            icon={<UserX size={22} />}
+            label="Absences (semaine)"
+            value={String(stats.totalAbsences)}
+            iconBg="bg-red-100 text-danger"
+          />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+          <Card className="!py-4 flex items-center gap-4">
+            <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center">
+              <Upload className="text-warning" size={22} />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-neutral-800">{stats.totalResources}</p>
+              <p className="text-sm text-neutral-500">Ressources publiées (toutes classes)</p>
+            </div>
+          </Card>
+        </div>
+      </section>
+
+      <section>
+        <h2 className="text-sm font-semibold text-neutral-500 uppercase tracking-wide mb-4">
+          {t.formateur.myClasses}
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {classes.map((cls) => (
+            <ClassCard key={cls.id} classroom={cls} />
           ))}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

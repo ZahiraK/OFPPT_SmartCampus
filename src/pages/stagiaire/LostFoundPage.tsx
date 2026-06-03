@@ -7,6 +7,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Spinner';
 import { useCollection } from '@/hooks/useFirestore';
 import { COLLECTIONS } from '@/lib/constants';
+import { PageBackButton } from '@/components/shared/PageBackButton';
 import type { LostItem } from '@/types';
 
 export function LostFoundPage() {
@@ -34,6 +35,7 @@ export function LostFoundPage() {
 
   return (
     <div>
+      <PageBackButton fallbackTo="/stagiaire/dashboard" />
       <h1 className="text-xl font-bold text-neutral-800 mb-4">Objets trouvés</h1>
       <div className="flex flex-col sm:flex-row gap-3 mb-6">
         <div className="relative flex-1">

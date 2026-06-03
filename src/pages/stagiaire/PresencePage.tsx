@@ -11,6 +11,7 @@ import { useCollection } from '@/hooks/useFirestore';
 import { useAuthStore } from '@/store/authStore';
 import { COLLECTIONS } from '@/lib/constants';
 import { t } from '@/lib/i18n';
+import { PageBackButton } from '@/components/shared/PageBackButton';
 import type { Presence } from '@/types';
 
 const methodLabel: Record<Presence['method'], string> = {
@@ -30,6 +31,7 @@ export function PresencePage() {
 
   return (
     <div>
+      <PageBackButton fallbackTo="/stagiaire/dashboard" />
       <h1 className="text-xl font-bold text-neutral-800 mb-2">Présence</h1>
       <p className="text-sm text-neutral-500 mb-4">{t.presence.myActivities}</p>
 

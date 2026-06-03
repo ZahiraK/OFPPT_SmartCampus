@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Spinner } from '@/components/ui/Spinner';
 import { useCollection } from '@/hooks/useFirestore';
 import { COLLECTIONS } from '@/lib/constants';
+import { PageBackButton } from '@/components/shared/PageBackButton';
 import type { Terrain } from '@/types';
 
 export function TerrainsPage() {
@@ -10,6 +11,7 @@ export function TerrainsPage() {
 
   return (
     <div>
+      <PageBackButton fallbackTo="/admin/dashboard" />
       <h1 className="text-xl font-bold text-neutral-800 mb-4">Calendrier terrains</h1>
       {loading ? <Spinner /> : (
         <div className="grid md:grid-cols-3 gap-4">

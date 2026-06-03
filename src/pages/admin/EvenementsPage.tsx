@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
 import { useCollection } from '@/hooks/useFirestore';
 import { COLLECTIONS } from '@/lib/constants';
+import { PageBackButton } from '@/components/shared/PageBackButton';
 import type { Evenement } from '@/types';
 
 export function EvenementsPage() {
@@ -10,6 +11,7 @@ export function EvenementsPage() {
 
   return (
     <div>
+      <PageBackButton fallbackTo="/admin/dashboard" />
       <div className="flex justify-between mb-4">
         <h1 className="text-xl font-bold text-neutral-800">Événements</h1>
         <Button>Nouvel événement</Button>

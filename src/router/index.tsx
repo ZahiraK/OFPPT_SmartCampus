@@ -18,6 +18,7 @@ import { LostFoundPage } from '@/pages/stagiaire/LostFoundPage';
 import { PaiementPage } from '@/pages/stagiaire/PaiementPage';
 
 import { FormateurDashboard } from '@/pages/formateur/DashboardPage';
+import { ClassDashboardPage } from '@/pages/formateur/ClassDashboardPage';
 import { PresenceSessionPage } from '@/pages/formateur/PresenceSessionPage';
 import { NotesPage as FormNotesPage } from '@/pages/formateur/NotesPage';
 import { UploadCoursPage } from '@/pages/formateur/UploadCoursPage';
@@ -112,6 +113,7 @@ const router = createBrowserRouter([
         element: <RoleLayout role="formateur" />,
         children: [
           { path: 'dashboard', element: <FormateurDashboard /> },
+          { path: 'classes/:classId', element: <ClassDashboardPage /> },
           { path: 'presence', element: <PresenceSessionPage /> },
           { path: 'notes', element: <FormNotesPage /> },
           { path: 'upload', element: <UploadCoursPage /> },

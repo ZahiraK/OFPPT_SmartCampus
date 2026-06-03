@@ -7,12 +7,15 @@ import { Badge } from '@/components/ui/Badge';
 import { Avatar } from '@/components/ui/Avatar';
 import { Spinner } from '@/components/ui/Spinner';
 import { PresenceChecklist, type PresenceChecklistRow } from '@/components/shared/PresenceChecklist';
-import { useCollection } from '@/hooks/useFirestore';
-import { COLLECTIONS } from '@/lib/constants';
 import { recognizeFaceFromCamera } from '@/lib/faceRecognition';
-import { getDemoCollection } from '@/lib/demoData';
+import {
+  getPresenceSessions,
+  getStagiairesForSession,
+} from '@/lib/presenceSessions';
+import { SessionGroupPicker } from '@/components/formateur/SessionGroupPicker';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { PageBackButton } from '@/components/shared/PageBackButton';
 import type { Session } from '@/types';
 
 interface StagRow extends PresenceChecklistRow {
@@ -20,20 +23,24 @@ interface StagRow extends PresenceChecklistRow {
 }
 
 export function PresenceSessionPage() {
-  const [mode, setMode] = useState<'presentiel' | 'enligne'>('presentiel');
-  const [rows, setRows] = useState<StagRow[]>(
-    getDemoCollection<{ id: string; name: string }>('stagiaires').map((s) => ({
-      id: s.id,
-      name: s.name,
-      present: false,
-      note: '',
-    }))
+  const sessions = getPresenceSessions();
+  const [selectedSession, setSelectedSession] = useState<Session | null>(
+    () => sessions[0] ?? null
   );
-  const [search, setSearch] = useState('');
+  const [mode, setMode] = useState<'presentiel' | 'enligne'>('presentiel');
+  const [rows, setRows] = useState<StagRow[]>(() =>
+    selectedSession ? getStagiairesForSession(selectedSession) : []
+  );
+  const [stagiaireSearch, setStagiaireSearch] = useState('');
   const [scanning, setScanning] = useState(false);
   const [lastDetected, setLastDetected] = useState<{ name: string; confidence: number } | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const { data: sessions } = useCollection<Session>(COLLECTIONS.sessions);
+
+  const handleSelectSession = (session: Session) => {
+    setSelectedSession(session);
+    setRows(getStagiairesForSession(session));
+    setLastDetected(null);
+  };
 
   const startCamera = useCallback(() => {
     let stream: MediaStream | null = null;
@@ -93,19 +100,14 @@ export function PresenceSessionPage() {
 
   return (
     <div>
+      <PageBackButton fallbackTo="/formateur/dashboard" />
       <h1 className="text-xl font-bold text-neutral-800 mb-4">Séance de présence</h1>
-      <select className="w-full max-w-md h-10 px-3 border border-neutral-200 rounded-lg mb-4 text-sm">
-        {sessions.map((s) => (
-          <option key={s.id}>
-            {s.moduleName} —{' '}
-            {new Date(s.dateTime).toLocaleString('fr-FR', {
-              weekday: 'short',
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
-          </option>
-        ))}
-      </select>
+
+      <SessionGroupPicker
+        sessions={sessions}
+        selectedId={selectedSession?.id ?? null}
+        onSelect={handleSelectSession}
+      />
 
       <div className="flex gap-2 mb-4">
         {(['presentiel', 'enligne'] as const).map((m) => (
@@ -210,11 +212,11 @@ export function PresenceSessionPage() {
           </div>
 
           <PresenceChecklist
-            title="Correction manuelle"
+            title={`Correction manuelle — ${selectedSession?.groupeName ?? 'Groupe'}`}
             rows={rows}
             onRowsChange={setRows}
-            search={search}
-            onSearchChange={setSearch}
+            search={stagiaireSearch}
+            onSearchChange={setStagiaireSearch}
           />
         </>
       ) : (
@@ -227,11 +229,11 @@ export function PresenceSessionPage() {
           </Card>
 
           <PresenceChecklist
-            title="Cours en ligne — liste de présence"
+            title={`Cours en ligne — ${selectedSession?.groupeName ?? 'Groupe'}`}
             rows={rows}
             onRowsChange={setRows}
-            search={search}
-            onSearchChange={setSearch}
+            search={stagiaireSearch}
+            onSearchChange={setStagiaireSearch}
           />
         </>
       )}

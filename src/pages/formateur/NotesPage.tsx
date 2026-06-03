@@ -4,6 +4,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { appreciationFromNote } from '@/lib/utils';
+import { PageBackButton } from '@/components/shared/PageBackButton';
 import { getDemoCollection } from '@/lib/demoData';
 
 export function NotesPage() {
@@ -14,6 +15,7 @@ export function NotesPage() {
 
   return (
     <div>
+      <PageBackButton fallbackTo="/formateur/dashboard" />
       <h1 className="text-xl font-bold text-neutral-800 mb-4">Saisie des notes</h1>
       <div className="flex flex-wrap gap-3 mb-6">
         <select className="h-10 px-3 border rounded-lg text-sm"><option>Groupe Digital 1</option></select>

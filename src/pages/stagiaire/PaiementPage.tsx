@@ -5,6 +5,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { useCollection } from '@/hooks/useFirestore';
 import { COLLECTIONS } from '@/lib/constants';
 import { t } from '@/lib/i18n';
+import { PageBackButton } from '@/components/shared/PageBackButton';
 import type { Paiement } from '@/types';
 
 export function PaiementPage() {
@@ -16,6 +17,7 @@ export function PaiementPage() {
 
   return (
     <div>
+      <PageBackButton fallbackTo="/stagiaire/dashboard" />
       <h1 className="text-xl font-bold text-neutral-800 mb-4">Paiement</h1>
       <Card className={`mb-6 ${upToDate ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
         <p className={`font-bold text-lg ${upToDate ? 'text-success' : 'text-danger'}`}>

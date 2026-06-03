@@ -6,6 +6,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Spinner';
 import { useCollection } from '@/hooks/useFirestore';
 import { COLLECTIONS } from '@/lib/constants';
+import { PageBackButton } from '@/components/shared/PageBackButton';
 import type { Terrain } from '@/types';
 
 const SLOTS = ['08:00', '10:00', '14:00', '16:00', '18:00'];
@@ -26,6 +27,7 @@ export function TerrainPage() {
 
   return (
     <div>
+      <PageBackButton fallbackTo="/stagiaire/dashboard" />
       <h1 className="text-xl font-bold text-neutral-800 mb-4">Réservation terrains</h1>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {terrains.map((t) => (

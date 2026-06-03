@@ -3,12 +3,14 @@ import { Button } from '@/components/ui/Button';
 import { DataTable } from '@/components/shared/DataTable';
 import { getDemoCollection } from '@/lib/demoData';
 import { toast } from 'sonner';
+import { PageBackButton } from '@/components/shared/PageBackButton';
 
 export function AbsencesPage() {
   const data = getDemoCollection<{ id: string; name: string; absences: number; justified: number }>('stagiaires');
 
   return (
     <div>
+      <PageBackButton fallbackTo="/formateur/dashboard" />
       <div className="flex justify-between items-center mb-4">
         <h1 className="text-xl font-bold text-neutral-800">Absences</h1>
         <Button variant="secondary" onClick={() => toast.info('Export simulé')}>Exporter</Button>

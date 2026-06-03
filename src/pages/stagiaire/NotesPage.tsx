@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Spinner } from '@/components/ui/Spinner';
 import { useCollection } from '@/hooks/useFirestore';
 import { COLLECTIONS } from '@/lib/constants';
+import { PageBackButton } from '@/components/shared/PageBackButton';
 import type { Note } from '@/types';
 
 export function NotesPage() {
@@ -25,6 +26,7 @@ export function NotesPage() {
 
   return (
     <div>
+      <PageBackButton fallbackTo="/stagiaire/dashboard" />
       <h1 className="text-xl font-bold text-neutral-800 mb-4">Notes</h1>
       <Card className="mb-6 bg-primary-50 border border-primary-100">
         <p className="text-sm text-neutral-600">Moyenne générale</p>

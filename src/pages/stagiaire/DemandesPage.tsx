@@ -11,6 +11,7 @@ import { DataTable } from '@/components/shared/DataTable';
 import { Spinner } from '@/components/ui/Spinner';
 import { useCollection } from '@/hooks/useFirestore';
 import { COLLECTIONS } from '@/lib/constants';
+import { PageBackButton } from '@/components/shared/PageBackButton';
 import type { Demande } from '@/types';
 
 const schema = z.object({
@@ -39,6 +40,7 @@ export function DemandesPage() {
 
   return (
     <div>
+      <PageBackButton fallbackTo="/stagiaire/dashboard" />
       <div className="flex justify-between items-center mb-4">
         <h1 className="text-xl font-bold text-neutral-800">Demandes</h1>
         <Button onClick={() => setOpen(true)} className="hidden sm:flex"><Plus size={16} className="mr-1" />Nouvelle demande</Button>

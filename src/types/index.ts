@@ -46,6 +46,7 @@ export interface Session {
   formateurId: string;
   formateurName?: string;
   groupeId: string;
+  groupeName?: string;
   salle: string;
   dateTime: Date;
   duration: number;
@@ -112,11 +113,18 @@ export interface Terrain {
   available: boolean;
 }
 
+export type CoursResourceType = 'cours' | 'tp' | 'announcement';
+
 export interface CoursFile {
   id: string;
-  moduleId: string;
+  classId: string;
+  groupeCode: string;
+  moduleId?: string;
+  moduleName?: string;
   name: string;
-  type: 'cours' | 'tp' | 'correction';
+  type: CoursResourceType;
+  /** Texte pour annonces (ex. séance annulée) */
+  content?: string;
   uploadDate: Date;
   formateurName: string;
   url?: string;

@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { cn } from '@/lib/utils';
+import { PageBackButton } from '@/components/shared/PageBackButton';
 
 const schema = z.object({
   formateur: z.string().min(1),
@@ -46,6 +47,7 @@ export function EdtBuilderPage() {
 
   return (
     <div>
+      <PageBackButton fallbackTo="/admin/dashboard" />
       <h1 className="text-xl font-bold text-neutral-800 mb-4">Constructeur EDT</h1>
       <Card className="max-w-2xl">
         <form onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 sm:grid-cols-2 gap-4">

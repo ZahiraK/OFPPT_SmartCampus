@@ -18,6 +18,7 @@ import {
   type EdtRowKind,
 } from '@/lib/edtTimetable';
 import { cn } from '@/lib/utils';
+import { PageBackButton } from '@/components/shared/PageBackButton';
 
 const cellBorder = 'border border-black';
 const highlightBg = 'bg-[#BDD7EE]';
@@ -144,6 +145,7 @@ export function EdtPage() {
 
   return (
     <div className="space-y-4">
+      <PageBackButton fallbackTo="/stagiaire/dashboard" className="mb-0 print:hidden" />
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <h1 className="text-xl font-bold text-neutral-800">Emploi du temps</h1>
         <div className="flex flex-wrap items-center gap-2">
