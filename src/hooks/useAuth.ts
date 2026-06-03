@@ -6,18 +6,29 @@ import {
 } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db, isDemoMode } from '@/lib/firebase';
-import { DEMO_CREDENTIALS } from '@/lib/constants';
+import { getDemoCredentials } from '@/lib/constants';
 import { useAuthStore, buildDemoUser } from '@/store/authStore';
-import type { Role, User } from '@/types';
+import { applyEstablishmentTheme } from '@/lib/establishments';
+import { useEstablishmentStore } from '@/store/establishmentStore';
+import type { EstablishmentId, Role, User } from '@/types';
 
 export function useAuth() {
   const { user, loading, setUser, setLoading, logout: storeLogout } = useAuthStore();
+  const establishmentId = useEstablishmentStore((s) => s.establishmentId);
 
   useEffect(() => {
     if (isDemoMode) {
       const stored = useAuthStore.getState().user;
       setLoading(false);
-      if (stored) setUser(stored);
+      if (stored) {
+        const est = establishmentId ?? stored.establishmentId ?? 'cmc';
+        applyEstablishmentTheme(est);
+        setUser(
+          stored.establishmentId
+            ? stored
+            : { ...stored, establishmentId: est }
+        );
+      }
       return;
     }
 
@@ -35,18 +46,22 @@ export function useAuth() {
           email: fbUser.email ?? '',
           displayName: fbUser.displayName ?? 'Utilisateur',
           role: 'stagiaire',
+          establishmentId: establishmentId ?? 'cmc',
         });
       }
     });
     return () => unsub();
-  }, [setUser, setLoading]);
+  }, [setUser, setLoading, establishmentId]);
 
   const login = useCallback(
     async (email: string, password: string, role: Role) => {
+      const est: EstablishmentId = establishmentId ?? 'cmc';
+
       if (isDemoMode) {
-        const demo = DEMO_CREDENTIALS[role];
-        if (email === demo.email && password === demo.password) {
-          setUser(buildDemoUser(role));
+        const creds = getDemoCredentials(est);
+        const demo = creds[role as keyof typeof creds];
+        if (demo && email === demo.email && password === demo.password) {
+          setUser(buildDemoUser(role, est));
           return { success: true };
         }
         return { success: false, error: 'Identifiants incorrects' };
@@ -62,7 +77,7 @@ export function useAuth() {
         return { success: false, error: 'Échec de connexion' };
       }
     },
-    [setUser]
+    [setUser, establishmentId]
   );
 
   const logout = useCallback(async () => {

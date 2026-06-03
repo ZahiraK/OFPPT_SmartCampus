@@ -25,6 +25,7 @@ import {
   loadStoredGrades,
   reviveDates,
 } from './demoStorage';
+import { loadStoredEvenements } from './evenementsService';
 
 const now = new Date();
 const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0);
@@ -210,9 +211,30 @@ const lostItems: LostItem[] = [
 ];
 
 const terrains: Terrain[] = [
-  { id: 't1', name: 'Terrain Football', capacity: 22, available: true },
-  { id: 't2', name: 'Terrain Basket', capacity: 10, available: true },
-  { id: 't3', name: 'Salle Polyvalente', capacity: 40, available: false },
+  {
+    id: 't1',
+    name: 'Terrain Football',
+    capacity: 22,
+    available: true,
+    sport: 'football',
+    imageUrl: '/terrains/football.jpg',
+  },
+  {
+    id: 't2',
+    name: 'Terrain Basket',
+    capacity: 10,
+    available: true,
+    sport: 'basketball',
+    imageUrl: '/terrains/basketball.jpg',
+  },
+  {
+    id: 't3',
+    name: 'Terrain Volley',
+    capacity: 12,
+    available: true,
+    sport: 'volleyball',
+    imageUrl: '/terrains/volleyball.jpg',
+  },
 ];
 
 const cours: CoursFile[] = [
@@ -423,40 +445,32 @@ const evenements: Evenement[] = [
     location: 'Hall principal',
   },
   {
-    id: 'ev1',
-    title: 'Forum Emploi CMC',
-    date: new Date(now.getTime() + 7 * 86400000),
+    id: 'ev-mini-can',
+    title: "Matchs d'ouverture — Mini CAN 2026",
+    date: new Date('2026-07-04T16:00:00'),
     poleId: 'pole-digital',
-    description: 'Rencontre avec entreprises partenaires du numérique. CV et entretiens flash.',
-    location: 'Amphithéâtre A',
+    posterUrl: '/events/mini-can-2026.png',
+    description:
+      "CESAM Africa Cup of Nations Tanger 26 — Maroc vs Guinée équatoriale (16h), Mali vs Guinée (17h10). #MINI CAN 2026",
+    location: 'Terrain CMC',
   },
   {
-    id: 'ev2',
-    title: 'Journée sécurité au travail',
-    date: new Date(now.getTime() + 2 * 86400000),
-    description: 'Ateliers obligatoires pour tous les stagiaires. Inscription sur place.',
-    location: 'Espace vie campus',
+    id: 'ev-terre',
+    title: 'Journée Mondiale de la Terre',
+    date: new Date('2026-07-22T10:30:00'),
+    posterUrl: '/events/journee-terre.png',
+    description:
+      'La CMC nous rassemble, agissons ensemble. Célébration de la Journée Mondiale de la Terre au campus.',
+    location: 'CMC Tanger — Pôle agriculture',
   },
   {
-    id: 'ev3',
-    title: 'Tournoi inter-groupes',
-    date: new Date(now.getTime() + 21 * 86400000),
-    poleId: 'pole-digital',
-    description: 'Foot & e-sport — inscriptions par groupe avant le 15.',
-    location: 'Terrain sportif',
-  },
-  {
-    id: 'ev4',
-    title: 'Conférence IA & métiers du digital',
-    date: (() => {
-      const d = new Date();
-      d.setDate(d.getDate());
-      d.setHours(14, 0, 0, 0);
-      return d;
-    })(),
-    poleId: 'pole-digital',
-    description: 'Intervenant externe — places limitées.',
-    location: 'Salle multimédia 2',
+    id: 'ev-quran',
+    title: 'مسابقة تجويد القرآن',
+    date: new Date('2026-08-19T10:20:00'),
+    posterUrl: '/events/concours-quran.png',
+    description:
+      'Deuxième édition de la compétition de récitation et de tajwid du Coran. Inscriptions ouvertes — Amphi théâtre.',
+    location: 'Amphi théâtre',
   },
 ];
 
@@ -571,6 +585,10 @@ export function getDemoCollection<T>(name: string): T[] {
   if (name === COLLECTIONS.demandes) {
     const stored = reviveDates<Demande>(loadStoredDemandes<Demande>(), ['createdAt']);
     return mergeByKey(demandes, stored, (d) => d.id) as T[];
+  }
+  if (name === COLLECTIONS.evenements) {
+    const stored = reviveDates<Evenement>(loadStoredEvenements(), ['date']);
+    return mergeByKey(evenements, stored, (e) => e.id) as T[];
   }
   return (DEMO_MAP[name] ?? []) as T[];
 }

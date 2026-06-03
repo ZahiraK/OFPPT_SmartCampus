@@ -2,8 +2,11 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { AppShell } from '@/components/layout/AppShell';
+import { WelcomePage } from '@/pages/auth/WelcomePage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { Spinner } from '@/components/ui/Spinner';
+import { useEstablishmentStore } from '@/store/establishmentStore';
+import { isRoleAllowedInEstablishment } from '@/lib/establishments';
 import type { Role } from '@/types';
 import { ROLE_ROUTES } from '@/lib/constants';
 
@@ -15,6 +18,7 @@ import { CoursPage } from '@/pages/stagiaire/CoursPage';
 import { EvenementsPage as StagEvenementsPage } from '@/pages/stagiaire/EvenementsPage';
 import { DemandesPage as StagDemandesPage } from '@/pages/stagiaire/DemandesPage';
 import { TerrainPage } from '@/pages/stagiaire/TerrainPage';
+import { FabLabPage } from '@/pages/stagiaire/FabLabPage';
 import { LostFoundPage } from '@/pages/stagiaire/LostFoundPage';
 import { FormateurDashboard } from '@/pages/formateur/DashboardPage';
 import { ClassDashboardPage } from '@/pages/formateur/ClassDashboardPage';
@@ -55,10 +59,31 @@ function ProtectedRoute({ allowedRole }: { allowedRole: Role }) {
     return <Navigate to={ROLE_ROUTES[user.role]} replace />;
   }
 
+  const est = user.establishmentId ?? useEstablishmentStore.getState().establishmentId ?? 'cmc';
+  if (!isRoleAllowedInEstablishment(user.role, est)) {
+    return <Navigate to="/" replace />;
+  }
+
   return <Outlet />;
 }
 
 function PublicRoute() {
+  const { user, loading } = useAuth();
+  const establishmentId = useEstablishmentStore((s) => s.establishmentId);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Spinner size={32} />
+      </div>
+    );
+  }
+  if (user) return <Navigate to={ROLE_ROUTES[user.role]} replace />;
+  if (!establishmentId) return <Navigate to="/" replace />;
+  return <Outlet />;
+}
+
+function WelcomeRoute() {
   const { user, loading } = useAuth();
   if (loading) {
     return (
@@ -68,7 +93,7 @@ function PublicRoute() {
     );
   }
   if (user) return <Navigate to={ROLE_ROUTES[user.role]} replace />;
-  return <Outlet />;
+  return <WelcomePage />;
 }
 
 function RoleLayout({ role }: { role: Role }) {
@@ -78,7 +103,7 @@ function RoleLayout({ role }: { role: Role }) {
 const router = createBrowserRouter([
   {
     path: '/',
-    element: <Navigate to="/login" replace />,
+    element: <WelcomeRoute />,
   },
   {
     path: '/login',
@@ -100,6 +125,7 @@ const router = createBrowserRouter([
           { path: 'evenements', element: <StagEvenementsPage /> },
           { path: 'demandes', element: <StagDemandesPage /> },
           { path: 'terrain', element: <TerrainPage /> },
+          { path: 'fablab', element: <FabLabPage /> },
           { path: 'lost-found', element: <LostFoundPage /> },
         ],
       },
@@ -161,7 +187,7 @@ const router = createBrowserRouter([
       },
     ],
   },
-  { path: '*', element: <Navigate to="/login" replace /> },
+  { path: '*', element: <Navigate to="/" replace /> },
 ]);
 
 export function AppRouter() {

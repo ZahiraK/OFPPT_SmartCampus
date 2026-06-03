@@ -1,4 +1,4 @@
-import type { AnneeFormation, Role } from '@/types';
+import type { AnneeFormation, EstablishmentId, Role } from '@/types';
 
 export const APP_VERSION = '1.0.0';
 
@@ -10,7 +10,7 @@ export const ROLE_ROUTES: Record<Role, string> = {
   gestionnaire: '/gestionnaire/dashboard',
 };
 
-export const DEMO_CREDENTIALS: Record<
+export const DEMO_CREDENTIALS_CMC: Record<
   Role,
   { email: string; password: string; name: string }
 > = {
@@ -40,6 +40,39 @@ export const DEMO_CREDENTIALS: Record<
     name: 'Gestionnaire CMC',
   },
 };
+
+export const DEMO_CREDENTIALS_OFPPT: Record<
+  Exclude<Role, 'chefpole'>,
+  { email: string; password: string; name: string }
+> = {
+  stagiaire: {
+    email: 'sara.idrissi@ofppt.ma',
+    password: 'demo123',
+    name: 'Sara Idrissi',
+  },
+  formateur: {
+    email: 'ahmed.tazi@ofppt.ma',
+    password: 'demo123',
+    name: 'Ahmed Tazi',
+  },
+  admin: {
+    email: 'admin@ofppt.ma',
+    password: 'demo123',
+    name: 'Admin OFPPT',
+  },
+  gestionnaire: {
+    email: 'gestionnaire@ofppt.ma',
+    password: 'demo123',
+    name: 'Gestionnaire OFPPT',
+  },
+};
+
+/** @deprecated Utiliser getDemoCredentials(establishmentId) */
+export const DEMO_CREDENTIALS = DEMO_CREDENTIALS_CMC;
+
+export function getDemoCredentials(establishmentId: EstablishmentId) {
+  return establishmentId === 'ofppt' ? DEMO_CREDENTIALS_OFPPT : DEMO_CREDENTIALS_CMC;
+}
 
 export const TIME_SLOTS = Array.from({ length: 11 }, (_, i) => 8 + i);
 

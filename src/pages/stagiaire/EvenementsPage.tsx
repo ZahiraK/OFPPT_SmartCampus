@@ -31,10 +31,10 @@ export function EvenementsPage() {
       <header className="shrink-0 mb-6">
         <h1 className="text-xl font-bold text-neutral-800 flex items-center gap-2">
           <PartyPopper size={22} className="text-primary-400" />
-          Événements au CMC
+          Événements campus
         </h1>
         <p className="text-sm text-neutral-500 mt-1">
-          Prochaines activités sur le campus — les événements passés ne sont pas affichés.
+          Affiches et activités à venir — format poster comme sur le campus.
         </p>
         {upcoming.length > 0 && (
           <p className="text-xs text-neutral-400 mt-2">
@@ -53,7 +53,7 @@ export function EvenementsPage() {
         </Card>
       ) : (
         <div className="flex-1 min-h-0 overflow-auto -mx-1 px-1 pb-2">
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 lg:gap-5 auto-rows-fr">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5 lg:gap-6 auto-rows-fr max-w-6xl mx-auto">
             {upcoming.map((event) => (
               <EvenementCard key={event.id} event={event} />
             ))}

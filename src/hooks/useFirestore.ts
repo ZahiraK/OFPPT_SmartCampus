@@ -52,10 +52,12 @@ export function useCollection<T>(
     window.addEventListener('cmc-grades-updated', onRefresh);
     window.addEventListener('cmc-cours-updated', onRefresh);
     window.addEventListener('cmc-demandes-updated', onRefresh);
+    window.addEventListener('cmc-evenements-updated', onRefresh);
     return () => {
       window.removeEventListener('cmc-grades-updated', onRefresh);
       window.removeEventListener('cmc-cours-updated', onRefresh);
       window.removeEventListener('cmc-demandes-updated', onRefresh);
+      window.removeEventListener('cmc-evenements-updated', onRefresh);
     };
   }, []);
 

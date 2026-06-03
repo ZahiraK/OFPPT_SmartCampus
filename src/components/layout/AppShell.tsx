@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { ScrollToTop } from '@/components/shared/ScrollToTop';
+import { useEstablishmentThemeSync } from '@/hooks/useEstablishmentId';
 import type { Role } from '@/types';
 import { useAuthStore } from '@/store/authStore';
 
@@ -13,6 +14,7 @@ interface AppShellProps {
 export function AppShell({ role }: AppShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const user = useAuthStore((s) => s.user);
+  useEstablishmentThemeSync();
 
   if (!user) return null;
 

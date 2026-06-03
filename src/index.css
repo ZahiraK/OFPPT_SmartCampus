@@ -4,13 +4,27 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Palette CMC par défaut — remplacée dynamiquement par applyPrimaryPalette() */
 :root {
+  --color-primary-50: #f0fbfc;
+  --color-primary-100: #d0f2f5;
+  --color-primary-200: #a6e6ec;
+  --color-primary-300: #6dd4de;
+  --color-primary-400: #2baabc;
+  --color-primary-500: #1e8fa0;
+  --color-primary-600: #177585;
+  --color-primary-700: #135f6c;
+  --color-primary-800: #124e59;
+  --color-primary-900: #0e3d47;
   --brand: #2baabc;
-  --brand-dark: #177585;
-  --gray-logo: #9ea8a8;
+  --brand-light: #f0fbfc;
+  --brand-accent: #2baabc;
+  --brand-muted: #9ea8a8;
   --text-dark: #2c2c2c;
   --bg-app: #f4f7f8;
   --sidebar-width: 260px;
+  --shadow-card: 0 1px 3px 0 rgba(43, 170, 188, 0.08), 0 1px 2px -1px rgba(43, 170, 188, 0.06);
+  --shadow-card-hover: 0 4px 16px 0 rgba(43, 170, 188, 0.15);
 }
 
 body {
@@ -53,7 +67,7 @@ body {
 }
 
 .bg-dot-grid {
-  background-image: radial-gradient(circle, rgba(43, 170, 188, 0.12) 1px, transparent 1px);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--brand) 12%, transparent) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 

@@ -7,16 +7,16 @@ export default {
     extend: {
       colors: {
         primary: {
-          50: '#f0fbfc',
-          100: '#d0f2f5',
-          200: '#a6e6ec',
-          300: '#6dd4de',
-          400: '#2BAABC',
-          500: '#1e8fa0',
-          600: '#177585',
-          700: '#135f6c',
-          800: '#124e59',
-          900: '#0e3d47',
+          50: 'var(--color-primary-50)',
+          100: 'var(--color-primary-100)',
+          200: 'var(--color-primary-200)',
+          300: 'var(--color-primary-300)',
+          400: 'var(--color-primary-400)',
+          500: 'var(--color-primary-500)',
+          600: 'var(--color-primary-600)',
+          700: 'var(--color-primary-700)',
+          800: 'var(--color-primary-800)',
+          900: 'var(--color-primary-900)',
         },
         neutral: {
           50: '#f8f9f9',
@@ -39,8 +39,8 @@ export default {
         arabic: ['Noto Kufi Arabic', 'sans-serif'],
       },
       boxShadow: {
-        card: '0 1px 3px 0 rgba(43,170,188,0.08), 0 1px 2px -1px rgba(43,170,188,0.06)',
-        'card-hover': '0 4px 16px 0 rgba(43,170,188,0.15)',
+        card: 'var(--shadow-card)',
+        'card-hover': 'var(--shadow-card-hover)',
         sidebar: '4px 0 24px 0 rgba(0,0,0,0.08)',
       },
       borderRadius: {

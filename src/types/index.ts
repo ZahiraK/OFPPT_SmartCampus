@@ -1,5 +1,7 @@
 export type Role = 'stagiaire' | 'formateur' | 'admin' | 'chefpole' | 'gestionnaire';
 
+export type EstablishmentId = 'cmc' | 'ofppt';
+
 /** 1 = 1ère année de formation, 2 = 2ème année */
 export type AnneeFormation = 1 | 2;
 
@@ -8,6 +10,7 @@ export interface User {
   role: Role;
   displayName: string;
   email: string;
+  establishmentId: EstablishmentId;
   photoURL?: string;
   poleId?: string;
   groupeId?: string;
@@ -203,6 +206,8 @@ export interface Terrain {
   name: string;
   capacity: number;
   available: boolean;
+  imageUrl: string;
+  sport: 'football' | 'basketball' | 'volleyball';
 }
 
 export type CoursResourceType = 'cours' | 'tp' | 'announcement';
@@ -227,6 +232,8 @@ export interface Evenement {
   title: string;
   date: Date;
   poleId?: string;
+  /** Affiche poster vertical (campus) */
+  posterUrl?: string;
   description: string;
   /** Lieu ou salle (optionnel) */
   location?: string;

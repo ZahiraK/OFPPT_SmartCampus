@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { Role, User } from '@/types';
+import type { EstablishmentId, Role, User } from '@/types';
+import { getDemoCredentials } from '@/lib/constants';
 
 interface AuthState {
   user: User | null;
@@ -23,42 +24,39 @@ export const useAuthStore = create<AuthState>()(
   )
 );
 
-export function buildDemoUser(role: Role): User {
-  const creds = {
-    stagiaire: {
-      uid: 'stag-001',
-      email: 'youssef.elamrani@cmc.ma',
-      displayName: 'Youssef El Amrani',
-      cef: '2005122400210',
-      groupeId: 'grp-digital-1',
-      filiereId: 'fil-digital-dev',
-      filiereLabel: 'Développement Digital',
-      poleId: 'pole-digital',
-      anneeFormation: 2 as const,
-    },
-    formateur: {
-      uid: 'form-001',
-      email: 'karim.bennani@cmc.ma',
-      displayName: 'Karim Bennani',
-      poleId: 'pole-digital',
-    },
-    admin: {
-      uid: 'admin-001',
-      email: 'admin@cmc.ma',
-      displayName: 'Admin CMC',
-    },
-    chefpole: {
-      uid: 'chef-001',
-      email: 'chef.digital@cmc.ma',
-      displayName: 'Chef Pôle Digital',
-      poleId: 'pole-digital',
-    },
-    gestionnaire: {
-      uid: 'gest-001',
-      email: 'gestionnaire@cmc.ma',
-      displayName: 'Gestionnaire CMC',
-    },
-  }[role];
+export function buildDemoUser(role: Role, establishmentId: EstablishmentId): User {
+  const creds = getDemoCredentials(establishmentId);
+  const demo = creds[role as keyof typeof creds];
+  if (!demo) {
+    throw new Error(`Rôle ${role} non disponible pour ${establishmentId}`);
+  }
 
-  return { ...creds, role };
+  const base = {
+    uid: `${establishmentId}-${role}-001`,
+    email: demo.email,
+    displayName: demo.name,
+    role,
+    establishmentId,
+  };
+
+  if (role === 'stagiaire') {
+    return {
+      ...base,
+      cef: establishmentId === 'cmc' ? '2005122400210' : '2004081300375',
+      groupeId: establishmentId === 'cmc' ? 'grp-digital-1' : 'grp-ofppt-dev-1',
+      filiereId: establishmentId === 'cmc' ? 'fil-digital-dev' : 'fil-ofppt-dev',
+      filiereLabel: establishmentId === 'cmc' ? 'Développement Digital' : 'Développement Digital',
+      poleId: establishmentId === 'cmc' ? 'pole-digital' : undefined,
+      anneeFormation: 2 as const,
+    };
+  }
+
+  if (role === 'formateur' || role === 'chefpole') {
+    return {
+      ...base,
+      poleId: establishmentId === 'cmc' ? 'pole-digital' : undefined,
+    };
+  }
+
+  return base;
 }

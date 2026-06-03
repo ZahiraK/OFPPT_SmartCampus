@@ -1,75 +1,21 @@
 import { useCallback } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import {
-  LayoutDashboard,
-  LogOut,
-  Calendar,
-  ClipboardCheck,
-  GraduationCap,
-  BookOpen,
-  FileText,
-  MapPin,
-  Search,
-  Users,
-  Upload,
-  UserX,
-  Wrench,
-  PartyPopper,
-  MessageSquareWarning,
-} from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Avatar } from '@/components/ui/Avatar';
 import { useAuth } from '@/hooks/useAuth';
 import { useCollection } from '@/hooks/useFirestore';
 import { useStagiaireGrades } from '@/hooks/useStagiaireGrades';
+import { useEstablishmentNav } from '@/hooks/useEstablishmentNav';
+import { useEstablishmentId } from '@/hooks/useEstablishmentId';
 import { isGradeReclamationForFormateur } from '@/lib/demandesService';
 import { hasUnreadGrades } from '@/lib/stagiaireGrades';
+import { getEstablishment } from '@/lib/establishments';
+import { useEstablishmentStore } from '@/store/establishmentStore';
 import { t } from '@/lib/i18n';
 import { APP_VERSION, COLLECTIONS } from '@/lib/constants';
 import type { Demande, Role } from '@/types';
-import logoIcon from '@/assets/logo-icon.png';
-
-const NAV_BY_ROLE: Record<Role, { to: string; label: string; icon: React.ElementType }[]> = {
-  stagiaire: [
-    { to: '/stagiaire/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
-    { to: '/stagiaire/edt', label: t.nav.edt, icon: Calendar },
-    { to: '/stagiaire/presence', label: t.nav.presence, icon: ClipboardCheck },
-    { to: '/stagiaire/notes', label: t.nav.notes, icon: GraduationCap },
-    { to: '/stagiaire/cours', label: t.nav.cours, icon: BookOpen },
-    { to: '/stagiaire/evenements', label: t.nav.evenementsCmc, icon: PartyPopper },
-    { to: '/stagiaire/demandes', label: t.nav.demandes, icon: FileText },
-    { to: '/stagiaire/terrain', label: t.nav.terrain, icon: MapPin },
-    { to: '/stagiaire/lost-found', label: t.nav.lostFound, icon: Search },
-  ],
-  formateur: [
-    { to: '/formateur/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
-    { to: '/formateur/presence', label: t.nav.presenceSession, icon: ClipboardCheck },
-    { to: '/formateur/notes', label: t.nav.notes, icon: GraduationCap },
-    {
-      to: '/formateur/reclamations',
-      label: t.nav.reclamationsNotes,
-      icon: MessageSquareWarning,
-    },
-    { to: '/formateur/upload', label: t.nav.uploadCours, icon: Upload },
-    { to: '/formateur/absences', label: t.nav.absences, icon: UserX },
-  ],
-  admin: [
-    { to: '/admin/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
-    { to: '/admin/edt-builder', label: t.nav.edtBuilder, icon: Wrench },
-    { to: '/admin/demandes', label: t.nav.demandes, icon: FileText },
-    { to: '/admin/terrains', label: t.nav.terrains, icon: MapPin },
-    { to: '/admin/absences', label: t.nav.absences, icon: UserX },
-    { to: '/admin/evenements', label: t.nav.evenements, icon: PartyPopper },
-    { to: '/admin/stagiaires', label: t.nav.stagiaires, icon: Users },
-  ],
-  chefpole: [
-    { to: '/chefpole/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
-  ],
-  gestionnaire: [
-    { to: '/gestionnaire/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
-  ],
-};
 
 interface SidebarProps {
   role: Role;
@@ -79,9 +25,14 @@ interface SidebarProps {
 }
 
 export function Sidebar({ role, displayName, open, onClose }: SidebarProps) {
-  const items = NAV_BY_ROLE[role];
   const { user, logout } = useAuth();
+  const establishmentId = useEstablishmentId();
+  const isOfppt = establishmentId === 'ofppt';
+  const config = getEstablishment(establishmentId);
+  const items = useEstablishmentNav(role, establishmentId);
   const navigate = useNavigate();
+  const { clearEstablishment } = useEstablishmentStore();
+
   const { data: publishedGrades } = useStagiaireGrades(role === 'stagiaire');
   const notesUnread = role === 'stagiaire' && hasUnreadGrades(publishedGrades);
 
@@ -104,8 +55,9 @@ export function Sidebar({ role, displayName, open, onClose }: SidebarProps) {
   const handleLogout = async () => {
     onClose();
     await logout();
+    clearEstablishment();
     toast.success('Déconnexion réussie');
-    navigate('/login', { replace: true });
+    navigate('/', { replace: true });
   };
 
   return (
@@ -123,16 +75,23 @@ export function Sidebar({ role, displayName, open, onClose }: SidebarProps) {
           open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         )}
       >
-        <div className="bg-primary-400 px-5 py-4 min-h-[90px] flex items-center gap-3 shrink-0">
-          <img src={logoIcon} alt="CMC" className="w-11 h-11 object-contain bg-white rounded-lg p-1 shrink-0" />
-          <div className="flex-1 flex items-center justify-end gap-3">
-            <div className="text-right">
-              <p className="text-white font-bold text-sm leading-tight">{displayName}</p>
+        <div className="px-5 py-4 min-h-[90px] flex items-center gap-3 shrink-0 bg-primary-400">
+          <img
+            src={config.logo}
+            alt={config.logoAlt}
+            className={cn(
+              'object-contain bg-white rounded-lg shrink-0',
+              isOfppt ? 'h-11 w-auto max-w-[76px] px-1.5 py-1' : 'w-11 h-11 p-1'
+            )}
+          />
+          <div className="flex-1 flex items-center justify-end gap-3 min-w-0">
+            <div className="text-right min-w-0">
+              <p className="text-white font-bold text-sm leading-tight truncate">{displayName}</p>
               <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-white/20 text-white text-xs">
                 {t.roles[role]}
               </span>
             </div>
-            <Avatar name={displayName} size={48} className="ring-2 ring-white/30" />
+            <Avatar name={displayName} size={48} className="ring-2 ring-white/30 shrink-0" />
           </div>
         </div>
 
@@ -146,8 +105,8 @@ export function Sidebar({ role, displayName, open, onClose }: SidebarProps) {
                   cn(
                     'flex items-center gap-3 h-12 px-5 text-sm font-medium transition-colors',
                     isActive
-                      ? 'border-l-[3px] border-primary-400 bg-primary-50 text-primary-400 [&_svg]:text-primary-400'
-                      : 'border-l-[3px] border-transparent text-neutral-800 hover:bg-neutral-50 [&_svg]:text-neutral-400'
+                      ? 'border-l-[3px] border-primary-400 bg-primary-50 text-primary-600 [&_svg]:text-primary-500'
+                      : 'border-l-[3px] border-transparent text-neutral-800 hover:bg-primary-50/50 [&_svg]:text-neutral-400'
                   )
                 }
               >
@@ -179,11 +138,8 @@ export function Sidebar({ role, displayName, open, onClose }: SidebarProps) {
             <LogOut size={18} />
             {t.common.logout}
           </button>
-          <p className="text-[10px] text-neutral-400">
-            {t.nav.version} {APP_VERSION} ·{' '}
-            <a href="#" className="hover:text-primary-400">
-              {t.nav.confidentiality}
-            </a>
+          <p className="text-[10px] text-neutral-400 leading-snug">
+            {config.appName} · {t.nav.version} {APP_VERSION}
           </p>
         </footer>
       </aside>

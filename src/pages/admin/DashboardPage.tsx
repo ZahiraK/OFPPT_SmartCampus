@@ -6,6 +6,8 @@ import { Spinner } from '@/components/ui/Spinner';
 import { useCollection } from '@/hooks/useFirestore';
 import { COLLECTIONS } from '@/lib/constants';
 
+import { useThemeChartColors } from '@/hooks/useEstablishmentId';
+
 const absencesData = [
   { pole: 'Digital/AI', absences: 12 },
   { pole: 'Pêche', absences: 8 },
@@ -21,6 +23,7 @@ const presenceData = [
 
 export function AdminDashboard() {
   const { data: activity, loading } = useCollection<{ id: string; text: string; time: Date }>(COLLECTIONS.activity);
+  const { primary } = useThemeChartColors();
 
   return (
     <div className="space-y-6">
@@ -40,7 +43,7 @@ export function AdminDashboard() {
               <XAxis dataKey="pole" tick={{ fontSize: 11 }} />
               <YAxis tick={{ fontSize: 11 }} />
               <Tooltip />
-              <Bar dataKey="absences" fill="#2BAABC" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="absences" fill={primary} radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </Card>
@@ -52,7 +55,7 @@ export function AdminDashboard() {
               <XAxis dataKey="week" />
               <YAxis domain={[80, 100]} />
               <Tooltip />
-              <Line type="monotone" dataKey="rate" stroke="#2BAABC" strokeWidth={2} dot={{ fill: '#2BAABC' }} />
+              <Line type="monotone" dataKey="rate" stroke={primary} strokeWidth={2} dot={{ fill: primary }} />
             </LineChart>
           </ResponsiveContainer>
         </Card>
