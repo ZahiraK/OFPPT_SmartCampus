@@ -43,12 +43,19 @@ export function rowHasInput(row: GradeRowInput): boolean {
   );
 }
 
-/** Même règle formateur / stagiaire : CC renseignés + EFM → complet ; moyennes recalculables. */
+/** Même règle formateur / stagiaire : CC1–CC3 + EFM renseignés (note ou Absent) → complet. */
 export function moduleGradeStatus(g: ModuleGrade): ModuleGradeStatus {
-  if (!hasGradeInput(g)) return 'en_cours';
-  const moy = finiteOrNull(g.moyenneModule);
-  const hasEfm = g.efm !== null || g.efmAbsent;
-  if (hasEfm && moy !== null) return 'complet';
+  const norm = normalizeModuleGrade(g);
+  if (!hasGradeInput(norm)) return 'en_cours';
+  const slot = (v: number | null, absent?: boolean) => v !== null || !!absent;
+  if (
+    slot(norm.cc1, norm.cc1Absent) &&
+    slot(norm.cc2, norm.cc2Absent) &&
+    slot(norm.cc3, norm.cc3Absent) &&
+    slot(norm.efm, norm.efmAbsent)
+  ) {
+    return 'complet';
+  }
   return 'en_cours';
 }
 

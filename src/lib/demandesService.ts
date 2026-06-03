@@ -20,6 +20,26 @@ export interface UpdateDemandeInput {
   status?: Demande['status'];
   formateurReply?: string;
   adminReply?: string;
+  gestionnaireReply?: string;
+}
+
+/** Demandes administratives traitées par le gestionnaire (ex. attestation) */
+export function isAttestationDemande(d: Demande): boolean {
+  return d.type === 'Attestation';
+}
+
+export function isGestionnaireDemande(d: Demande): boolean {
+  return isAttestationDemande(d) && !d.gradeReclamation;
+}
+
+export function getAttestationDemandes(): Demande[] {
+  return getAllDemandes()
+    .filter(isGestionnaireDemande)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+export function countPendingAttestationDemandes(): number {
+  return getAttestationDemandes().filter((d) => d.status === 'pending').length;
 }
 
 function getAllDemandes(): Demande[] {
@@ -130,6 +150,7 @@ export async function updateDemande(
     ...patch,
     formateurReply: patch.formateurReply?.trim() ?? existing.formateurReply,
     adminReply: patch.adminReply?.trim() ?? existing.adminReply,
+    gestionnaireReply: patch.gestionnaireReply?.trim() ?? existing.gestionnaireReply,
   };
 
   if (isDemoMode) {

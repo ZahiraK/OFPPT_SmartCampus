@@ -85,6 +85,15 @@ export function DemandeDetailPanel({ demande, onClose }: DemandeDetailPanelProps
         </div>
       )}
 
+      {demande.gestionnaireReply && (
+        <div className="mt-4 p-3 rounded-lg bg-primary-50 border border-primary-100">
+          <p className="text-xs font-medium text-primary-700 mb-1">Réponse gestionnaire</p>
+          <p className="text-sm text-neutral-700 whitespace-pre-wrap">
+            {demande.gestionnaireReply}
+          </p>
+        </div>
+      )}
+
       {demande.adminReply && (
         <div className="mt-4 p-3 rounded-lg bg-neutral-50 border border-neutral-100">
           <p className="text-xs font-medium text-neutral-500 mb-1">Réponse administration</p>

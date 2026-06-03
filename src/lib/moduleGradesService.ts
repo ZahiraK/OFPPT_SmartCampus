@@ -2,7 +2,7 @@ import { doc, setDoc, writeBatch, Timestamp } from 'firebase/firestore';
 import { db, isDemoMode } from '@/lib/firebase';
 import { COLLECTIONS } from '@/lib/constants';
 import { normalizeModuleGrade } from '@/lib/moduleGrades';
-import { loadStoredGrades, saveStoredGrades, reviveDates } from '@/lib/demoStorage';
+import { loadStoredGrades, saveStoredGrades } from '@/lib/demoStorage';
 import { getDemoCollection } from '@/lib/demoData';
 import type { ModuleGrade } from '@/types';
 
@@ -10,19 +10,10 @@ export function gradeDocKey(g: Pick<ModuleGrade, 'stagiaireId' | 'moduleCode' | 
   return `${g.stagiaireId}_${g.moduleCode}_a${g.anneeFormation ?? 2}`;
 }
 
-function mergeGrades(base: ModuleGrade[], stored: ModuleGrade[]): ModuleGrade[] {
-  const map = new Map(base.map((g) => [gradeDocKey(g), g]));
-  for (const g of stored) {
-    map.set(gradeDocKey(g), g);
-  }
-  return [...map.values()];
-}
-
 export function getAllModuleGrades(): ModuleGrade[] {
-  const base = getDemoCollection<ModuleGrade>(COLLECTIONS.moduleGrades);
-  if (!isDemoMode) return base;
-  const stored = reviveDates<ModuleGrade>(loadStoredGrades<ModuleGrade>(), ['updatedAt']);
-  return mergeGrades(base, stored);
+  return getDemoCollection<ModuleGrade>(COLLECTIONS.moduleGrades).map((g) =>
+    normalizeModuleGrade(g)
+  );
 }
 
 export function getModuleGradesForGroupe(

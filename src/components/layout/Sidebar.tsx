@@ -23,7 +23,10 @@ import { Avatar } from '@/components/ui/Avatar';
 import { useAuth } from '@/hooks/useAuth';
 import { useCollection } from '@/hooks/useFirestore';
 import { useStagiaireGrades } from '@/hooks/useStagiaireGrades';
-import { isGradeReclamationForFormateur } from '@/lib/demandesService';
+import {
+  isGestionnaireDemande,
+  isGradeReclamationForFormateur,
+} from '@/lib/demandesService';
 import { hasUnreadGrades } from '@/lib/stagiaireGrades';
 import { t } from '@/lib/i18n';
 import { APP_VERSION, COLLECTIONS } from '@/lib/constants';
@@ -51,6 +54,7 @@ const NAV_BY_ROLE: Record<Role, { to: string; label: string; icon: React.Element
       label: t.nav.reclamationsNotes,
       icon: MessageSquareWarning,
     },
+    { to: '/formateur/edt', label: t.nav.edt, icon: Calendar },
     { to: '/formateur/upload', label: t.nav.uploadCours, icon: Upload },
     { to: '/formateur/absences', label: t.nav.absences, icon: UserX },
   ],
@@ -65,9 +69,11 @@ const NAV_BY_ROLE: Record<Role, { to: string; label: string; icon: React.Element
   ],
   chefpole: [
     { to: '/chefpole/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
+    { to: '/chefpole/edt', label: t.nav.edtGestion, icon: Calendar },
   ],
   gestionnaire: [
     { to: '/gestionnaire/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
+    { to: '/gestionnaire/demandes', label: t.nav.demandesAttestation, icon: FileText },
   ],
 };
 
@@ -99,6 +105,18 @@ export function Sidebar({ role, displayName, open, onClose }: SidebarProps) {
   const pendingReclamations =
     role === 'formateur'
       ? formateurReclamations.filter((d) => d.status === 'pending').length
+      : 0;
+
+  const attestationFilter = useCallback((d: Demande) => isGestionnaireDemande(d), []);
+  const { data: gestionnaireDemandes } = useCollection<Demande>(
+    COLLECTIONS.demandes,
+    [],
+    role === 'gestionnaire',
+    { postFilter: attestationFilter }
+  );
+  const pendingAttestations =
+    role === 'gestionnaire'
+      ? gestionnaireDemandes.filter((d) => d.status === 'pending').length
       : 0;
 
   const handleLogout = async () => {
@@ -162,6 +180,14 @@ export function Sidebar({ role, displayName, open, onClose }: SidebarProps) {
                     title="Réclamations en attente"
                   >
                     {pendingReclamations}
+                  </span>
+                )}
+                {item.to === '/gestionnaire/demandes' && pendingAttestations > 0 && (
+                  <span
+                    className="min-w-[1.25rem] h-5 px-1 rounded-full bg-warning text-white text-[10px] font-bold flex items-center justify-center shrink-0"
+                    title="Attestations en attente"
+                  >
+                    {pendingAttestations}
                   </span>
                 )}
               </NavLink>

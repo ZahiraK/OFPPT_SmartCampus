@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "generate:jury-demo": "python scripts/generate-jury-demo-excel.py"
   },
   "devDependencies": {
     "@tailwindcss/forms": "^0.5.11",

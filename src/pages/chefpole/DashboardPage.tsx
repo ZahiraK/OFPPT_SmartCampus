@@ -1,7 +1,9 @@
+import { Link } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
 import { StatCard } from '@/components/shared/StatCard';
-import { Users, GraduationCap, UserX } from 'lucide-react';
+import { Users, GraduationCap, UserX, Calendar } from 'lucide-react';
 
 const data = [
   { filiere: 'Dev Web', stagiaires: 36 },
@@ -13,6 +15,12 @@ export function ChefPoleDashboard() {
     <div className="space-y-6">
       <h1 className="text-xl font-bold text-neutral-800">Tableau de bord — Chef de Pôle</h1>
       <p className="text-sm text-neutral-500">Pôle Digital / AI</p>
+      <Link to="/chefpole/edt">
+        <Button variant="secondary" size="sm" className="mt-2">
+          <Calendar size={16} className="mr-1" />
+          Gestion des emplois du temps
+        </Button>
+      </Link>
       <div className="grid sm:grid-cols-3 gap-4">
         <StatCard icon={<Users size={22} />} label="Stagiaires" value="64" />
         <StatCard icon={<GraduationCap size={22} />} label="Filières" value="2" />

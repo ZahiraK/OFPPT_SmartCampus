@@ -2,6 +2,57 @@
 
 export const EDT_DAYS = ['LUNDI', 'MARDI', 'MERCREDI', 'JEUDI', 'VENDREDI', 'SAMEDI'] as const;
 
+const DAY_ALIASES: Record<string, number> = {
+  lundi: 0,
+  mon: 0,
+  mardi: 1,
+  mar: 1,
+  mercredi: 2,
+  mer: 2,
+  jeudi: 3,
+  jeu: 3,
+  vendredi: 4,
+  ven: 4,
+  samedi: 5,
+  sam: 5,
+};
+
+/** Colonnes indices pour créneaux S1–S4 (hors pauses) */
+export const EDT_SLOT_COLS = { S1: 0, S2: 2, S3: 3, S4: 5 } as const;
+
+export function parseEdtDay(jour: string): number {
+  const key = jour.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+  if (/^[1-6]$/.test(key)) return Number(key) - 1;
+  const idx = DAY_ALIASES[key];
+  if (idx === undefined) throw new Error(`Jour invalide : « ${jour} »`);
+  return idx;
+}
+
+export function parseEdtCreneau(creneau: string): { startCol: number; endCol: number } {
+  const raw = creneau.trim().toUpperCase().replace(/\s/g, '');
+  const range = raw.match(/^S([1-4])-S([1-4])$/);
+  if (range) {
+    const a = Number(range[1]) as 1 | 2 | 3 | 4;
+    const b = Number(range[2]) as 1 | 2 | 3 | 4;
+    const startCol = EDT_SLOT_COLS[`S${a}` as keyof typeof EDT_SLOT_COLS];
+    const endCol = EDT_SLOT_COLS[`S${b}` as keyof typeof EDT_SLOT_COLS];
+    if (startCol > endCol) throw new Error(`Créneau invalide : ${creneau}`);
+    return { startCol, endCol };
+  }
+  const single = raw.match(/^S([1-4])$/);
+  if (!single) throw new Error(`Créneau invalide : « ${creneau} » (S1–S4 ou S1-S2)`);
+  const n = Number(single[1]) as 1 | 2 | 3 | 4;
+  const col = EDT_SLOT_COLS[`S${n}` as keyof typeof EDT_SLOT_COLS];
+  return { startCol: col, endCol: col };
+}
+
+export function slotStartHour(col: number): { h: number; m: number } {
+  if (col === 0) return { h: 8, m: 30 };
+  if (col === 2) return { h: 11, m: 10 };
+  if (col === 3) return { h: 13, m: 30 };
+  return { h: 16, m: 10 };
+}
+
 export const EDT_ROW_LABELS = ['Module', 'Formateur', 'Salle'] as const;
 
 export type EdtRowKind = (typeof EDT_ROW_LABELS)[number];
@@ -29,6 +80,7 @@ export interface EdtBlock {
   formateur: string;
   salle: string;
   highlight?: boolean;
+  formateurId?: string;
 }
 
 export interface EdtMeta {

@@ -185,7 +185,8 @@ export function DemandesPage() {
           </select>
           {errors.type && <p className="text-xs text-danger">{errors.type.message}</p>}
           <p className="text-xs text-neutral-500 -mt-2">
-            Pour contester une note précise, ouvrez le module dans{' '}
+            Les demandes d&apos;<strong>attestation</strong> sont traitées par le service
+            gestionnaire. Pour contester une note, ouvrez le module dans{' '}
             <strong>Mes notes</strong> puis « Contester / réclamation ».
           </p>
           <textarea

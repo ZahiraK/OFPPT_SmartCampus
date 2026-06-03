@@ -26,7 +26,7 @@ export const useAuthStore = create<AuthState>()(
 export function buildDemoUser(role: Role): User {
   const creds = {
     stagiaire: {
-      uid: 'stag-001',
+      uid: 'stag-004',
       email: 'youssef.elamrani@cmc.ma',
       displayName: 'Youssef El Amrani',
       cef: '2005122400210',

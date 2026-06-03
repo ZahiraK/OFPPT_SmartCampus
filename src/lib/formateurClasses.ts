@@ -22,6 +22,17 @@ export interface FormateurClass {
   stagiaires: ClassStagiaire[];
 }
 
+import { DEMO_GROUP_STAGIAIRES } from '@/lib/demoStagiaires';
+
+const CLASS_STAGIAIRE_EMAIL: Record<string, string> = {
+  'stag-001': 'amina.benjelloun@cmc.ma',
+  'stag-002': 'mehdi.fassi@cmc.ma',
+  'stag-003': 'salma.kettani@cmc.ma',
+  'stag-004': 'youssef.elamrani@cmc.ma',
+  'stag-005': 'imane.tazi@cmc.ma',
+  'stag-006': 'rachid.ouazzani@cmc.ma',
+};
+
 const CLASSES: FormateurClass[] = [
   {
     id: 'cls-dev101',
@@ -35,14 +46,14 @@ const CLASSES: FormateurClass[] = [
     resourcesCount: 8,
     sessionsWeek: 5,
     nextSession: 'Demain 08h30 — Présentiel',
-    stagiaires: [
-      { id: 'stag-001', name: 'Youssef El Amrani', email: 'youssef.elamrani@cmc.ma', presentRate: 94, absences: 2, lastPresence: 'présent' },
-      { id: 'stag-002', name: 'Sara Idrissi', email: 'sara.idrissi@cmc.ma', presentRate: 98, absences: 0, lastPresence: 'présent' },
-      { id: 'stag-003', name: 'Omar Benjelloun', email: 'omar.benjelloun@cmc.ma', presentRate: 78, absences: 5, lastPresence: 'absent' },
-      { id: 'stag-004', name: 'Nadia Alaoui', email: 'nadia.alaoui@cmc.ma', presentRate: 92, absences: 1, lastPresence: 'présent' },
-      { id: 'stag-005', name: 'Hassan Cherkaoui', email: 'hassan.cherkaoui@cmc.ma', presentRate: 88, absences: 2, lastPresence: 'présent' },
-      { id: 'stag-006', name: 'Lina Berrada', email: 'lina.berrada@cmc.ma', presentRate: 95, absences: 1, lastPresence: 'présent' },
-    ],
+    stagiaires: DEMO_GROUP_STAGIAIRES.map((s, i) => ({
+      id: s.id,
+      name: s.name,
+      email: CLASS_STAGIAIRE_EMAIL[s.id] ?? `${s.id}@cmc.ma`,
+      presentRate: [96, 91, 98, 94, 82, 93][i] ?? 90,
+      absences: s.absences ?? 0,
+      lastPresence: i === 4 ? 'absent' : 'présent',
+    })),
   },
   {
     id: 'cls-dev202',
