@@ -62,4 +62,9 @@ export const COLLECTIONS = {
   paiements: 'paiements',
   evenements: 'evenements',
   activity: 'activity',
+  notifications: 'notifications',
+  justifications: 'justifications',
 } as const;
+
+/** Classe / groupe par défaut (import Excel) */
+export const DEFAULT_CLASSE_GROUPE = 'Digital-groupe1';

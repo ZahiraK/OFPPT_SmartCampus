@@ -10,48 +10,29 @@ import type {
   Evenement,
 } from '@/types';
 import { COLLECTIONS } from './constants';
+import { buildEdtSessionsForFormateur } from './edtSessions';
 
 const now = new Date();
 const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0);
 
-const sessions: Session[] = [
+/** Séances alignées sur l’EDT OFPPT (JIHAD → Karim form-001, DRISS → Samira form-004) */
+const edtSessions = [
+  ...buildEdtSessionsForFormateur('form-001'),
+  ...buildEdtSessionsForFormateur('form-004'),
+];
+
+const sessions: Session[] = edtSessions.length > 0 ? edtSessions : [
   {
-    id: 'sess-1',
+    id: 'sess-fallback',
     moduleId: 'mod-web',
     moduleName: 'Développement Web',
     formateurId: 'form-001',
     formateurName: 'Karim Bennani',
-    groupeId: 'grp-digital-1',
-    salle: 'Salle A12',
+    groupeId: 'grp-fil-digital-dev-1',
+    salle: 'SM4',
     dateTime: new Date(today),
     duration: 2,
     type: 'présentiel',
-    poleId: 'pole-digital',
-  },
-  {
-    id: 'sess-2',
-    moduleId: 'mod-db',
-    moduleName: 'Bases de données',
-    formateurId: 'form-002',
-    formateurName: 'Fatima Zahra',
-    groupeId: 'grp-digital-1',
-    salle: 'Lab B03',
-    dateTime: new Date(today.getTime() + 3 * 3600000),
-    duration: 2,
-    type: 'online',
-    poleId: 'pole-digital',
-  },
-  {
-    id: 'sess-3',
-    moduleId: 'mod-lang',
-    moduleName: 'Langues & Soft Skills',
-    formateurId: 'form-003',
-    formateurName: 'Ahmed Tazi',
-    groupeId: 'grp-digital-1',
-    salle: 'Salle C01',
-    dateTime: new Date(today.getTime() + 5 * 3600000),
-    duration: 1,
-    type: 'langues',
     poleId: 'pole-digital',
   },
 ];
@@ -256,28 +237,5 @@ export function getDemoCollection<T>(name: string): T[] {
 }
 
 export function getDemoSessionsForWeek(): Session[] {
-  const weekSessions: Session[] = [];
-  const modules = ['Développement Web', 'Bases de données', 'IA & ML', 'Langues & Soft Skills'];
-  const types: Session['type'][] = ['présentiel', 'online', 'langues', 'présentiel'];
-  for (let day = 0; day < 6; day++) {
-    for (let slot = 0; slot < 3; slot++) {
-      const d = new Date(today);
-      d.setDate(d.getDate() - d.getDay() + 1 + day);
-      d.setHours(8 + slot * 3, 0, 0, 0);
-      weekSessions.push({
-        id: `week-${day}-${slot}`,
-        moduleId: `mod-${slot}`,
-        moduleName: modules[slot % modules.length],
-        formateurId: 'form-001',
-        formateurName: 'Karim Bennani',
-        groupeId: 'grp-digital-1',
-        salle: `Salle ${String.fromCharCode(65 + slot)}${10 + day}`,
-        dateTime: d,
-        duration: 2,
-        type: types[slot % types.length],
-        poleId: 'pole-digital',
-      });
-    }
-  }
-  return weekSessions;
+  return buildEdtSessionsForFormateur('form-001');
 }

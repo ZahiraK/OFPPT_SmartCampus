@@ -1,51 +1,57 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { resolveStagiaireId } from '@/lib/stagiaireId';
+import { useAuthStore } from '@/store/authStore';
+import {
+  fetchNotificationsForUser,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from '@/services/notificationService';
+import type { AppNotification } from '@/types/notifications';
 
-export interface Notification {
-  id: string;
-  title: string;
-  message: string;
-  read: boolean;
-  createdAt: Date;
-}
-
-const MOCK_NOTIFICATIONS: Notification[] = [
-  {
-    id: '1',
-    title: 'Nouvelle note',
-    message: 'Une note a été publiée pour le module Développement Web',
-    read: false,
-    createdAt: new Date(),
-  },
-  {
-    id: '2',
-    title: 'Demande mise à jour',
-    message: 'Votre demande administratif est en cours de traitement',
-    read: false,
-    createdAt: new Date(Date.now() - 3600000),
-  },
-  {
-    id: '3',
-    title: 'EDT publié',
-    message: "L'emploi du temps de la semaine prochaine est disponible",
-    read: true,
-    createdAt: new Date(Date.now() - 86400000),
-  },
-];
+export type { AppNotification as Notification };
 
 export function useNotifications() {
-  const [notifications, setNotifications] = useState(MOCK_NOTIFICATIONS);
+  const user = useAuthStore((s) => s.user);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const refresh = useCallback(async () => {
+    if (!user) {
+      setNotifications([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      const list = await fetchNotificationsForUser(
+        user.uid,
+        user.role,
+        resolveStagiaireId(user)
+      );
+      setNotifications(list);
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    void refresh();
+    const id = window.setInterval(() => void refresh(), 15000);
+    return () => clearInterval(id);
+  }, [refresh]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
-  const markAllRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+  const markAllRead = async () => {
+    if (!user) return;
+    await markAllNotificationsRead(user.uid, user.role, resolveStagiaireId(user));
+    await refresh();
   };
 
-  const markRead = (id: string) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
-    );
+  const markRead = async (id: string) => {
+    await markNotificationRead(id);
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
   };
 
-  return { notifications, unreadCount, markAllRead, markRead };
+  return { notifications, unreadCount, markAllRead, markRead, loading, refresh };
 }

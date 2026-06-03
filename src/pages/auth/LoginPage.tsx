@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
 import { useAuth } from '@/hooks/useAuth';
 import { DEMO_CREDENTIALS, ROLE_ROUTES } from '@/lib/constants';
+import { STAGIAIRE_TEST_DEFAULT } from '@/lib/stagiaireAccounts';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { Role } from '@/types';
@@ -38,13 +39,21 @@ export function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: DEMO_CREDENTIALS.stagiaire.email, password: DEMO_CREDENTIALS.stagiaire.password },
+    defaultValues: {
+      email: STAGIAIRE_TEST_DEFAULT.email,
+      password: STAGIAIRE_TEST_DEFAULT.password,
+    },
   });
 
   const onRoleSelect = (role: Role) => {
     setSelectedRole(role);
-    setValue('email', DEMO_CREDENTIALS[role].email);
-    setValue('password', DEMO_CREDENTIALS[role].password);
+    if (role === 'stagiaire') {
+      setValue('email', STAGIAIRE_TEST_DEFAULT.email);
+      setValue('password', STAGIAIRE_TEST_DEFAULT.password);
+    } else {
+      setValue('email', DEMO_CREDENTIALS[role].email);
+      setValue('password', DEMO_CREDENTIALS[role].password);
+    }
   };
 
   const onSubmit = async (data: LoginForm) => {
@@ -61,7 +70,14 @@ export function LoginPage() {
     }
   };
 
-  const demo = DEMO_CREDENTIALS[selectedRole];
+  const demo =
+    selectedRole === 'stagiaire'
+      ? {
+          email: STAGIAIRE_TEST_DEFAULT.email,
+          password: STAGIAIRE_TEST_DEFAULT.password,
+          name: `${STAGIAIRE_TEST_DEFAULT.displayName} (${STAGIAIRE_TEST_DEFAULT.stagiaireId})`,
+        }
+      : DEMO_CREDENTIALS[selectedRole];
 
   return (
     <div className="min-h-screen bg-dot-grid flex flex-col items-center justify-center p-4" style={{ backgroundColor: 'var(--bg-app)' }}>
@@ -117,6 +133,12 @@ export function LoginPage() {
           <p className="text-xs text-neutral-600">
             {demo.email} / {demo.password}
           </p>
+          {selectedRole === 'stagiaire' && (
+            <p className="text-xs text-neutral-500 mt-1">
+              Lié à <strong>stag-005 Omar Benali</strong> — marquez-le absent en séance, puis vérifiez la
+              cloche.
+            </p>
+          )}
         </div>
       </Card>
     </div>

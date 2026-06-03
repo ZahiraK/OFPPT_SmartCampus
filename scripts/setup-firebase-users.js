@@ -15,7 +15,22 @@ const SA = process.env.FIREBASE_SERVICE_ACCOUNT_PATH || './firebase-service-acco
 
 const PROFILES = [
   { email: 'karim.bennani@cmc.ma', role: 'formateur', displayName: 'Karim Bennani', poleId: 'pole-digital' },
-  { email: 'youssef.elamrani@cmc.ma', role: 'stagiaire', displayName: 'Youssef El Amrani', poleId: 'pole-digital' },
+  {
+    email: 'youssef.elamrani@cmc.ma',
+    role: 'stagiaire',
+    displayName: 'Youssef El Amrani',
+    poleId: 'pole-digital',
+    stagiaireId: 'stag-001',
+  },
+  {
+    email: 'omar.test@cmc.ma',
+    role: 'stagiaire',
+    displayName: 'Omar Benali',
+    poleId: 'pole-digital',
+    stagiaireId: 'stag-005',
+    groupeId: 'grp-fil-digital-dev-1',
+    filiereId: 'fil-digital-dev',
+  },
   { email: 'admin@cmc.ma', role: 'admin', displayName: 'Admin CMC' },
   { email: 'chef.digital@cmc.ma', role: 'chefpole', displayName: 'Chef Pôle Digital', poleId: 'pole-digital' },
   { email: 'gestionnaire@cmc.ma', role: 'gestionnaire', displayName: 'Gestionnaire CMC' },
@@ -43,6 +58,9 @@ for (const p of PROFILES) {
         displayName: p.displayName,
         role: p.role,
         ...(p.poleId ? { poleId: p.poleId } : {}),
+        ...(p.stagiaireId ? { stagiaireId: p.stagiaireId } : {}),
+        ...(p.groupeId ? { groupeId: p.groupeId } : {}),
+        ...(p.filiereId ? { filiereId: p.filiereId } : {}),
       },
       { merge: true }
     );

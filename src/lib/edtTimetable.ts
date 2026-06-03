@@ -56,6 +56,16 @@ export const DEFAULT_EDT_META: EdtMeta = {
 /** Données calquées sur le document OFPPT (photo) */
 export function getEdtBlocksForWeek(): EdtBlock[] {
   return [
+    // MERCREDI — créneau test (aligné formateur JIHAD / démo Karim)
+    {
+      id: 'mer-s2',
+      day: 2,
+      startCol: 2,
+      endCol: 2,
+      module: 'Développer en front-end',
+      formateur: 'JIHAD JANJARY',
+      salle: 'SM4',
+    },
     // MARDI — 2 blocs matin (08h30-10h50 et 11h10-13h30)
     {
       id: 'mar-s1',

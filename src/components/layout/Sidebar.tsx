@@ -58,6 +58,8 @@ const NAV_BY_ROLE: Record<Role, { to: string; label: string; icon: React.Element
   ],
   gestionnaire: [
     { to: '/gestionnaire/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
+    { to: '/gestionnaire/absences', label: 'Historique absences', icon: ClipboardCheck },
+    { to: '/gestionnaire/justifications', label: 'Justificatifs absences', icon: UserX },
   ],
 };
 

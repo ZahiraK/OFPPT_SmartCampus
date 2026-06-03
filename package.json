@@ -8,6 +8,8 @@
     "dev:api": "node scripts/face-api-mock.mjs",
     "import-students": "node import-students.js",
     "setup-users": "node scripts/setup-firebase-users.js",
+    "create-stagiaire-test": "node scripts/create-stagiaire-test-account.js",
+    "create-gestionnaire": "node scripts/create-gestionnaire-account.js",
     "importStudents": "node importStudents.js",
     "importStudents:dry": "node importStudents.js --dry-run",
     "create-excel-template": "node scripts/create-excel-template.js",

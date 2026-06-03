@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import type { StagiaireLoginProfile } from '@/lib/stagiaireAccounts';
 import type { Role, User } from '@/types';
 
 interface AuthState {
@@ -23,10 +24,25 @@ export const useAuthStore = create<AuthState>()(
   )
 );
 
+/** Compte stagiaire lié à un élève importé (stag-XXX) */
+export function buildStagiaireUser(profile: StagiaireLoginProfile): User {
+  return {
+    uid: profile.stagiaireId,
+    stagiaireId: profile.stagiaireId,
+    role: 'stagiaire',
+    email: profile.email,
+    displayName: profile.displayName,
+    groupeId: profile.groupeId,
+    filiereId: profile.filiereId,
+    poleId: profile.poleId,
+  };
+}
+
 export function buildDemoUser(role: Role): User {
   const creds = {
     stagiaire: {
       uid: 'stag-001',
+      stagiaireId: 'stag-001',
       email: 'youssef.elamrani@cmc.ma',
       displayName: 'Youssef El Amrani',
       groupeId: 'grp-digital-1',

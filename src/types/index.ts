@@ -5,6 +5,8 @@ export interface User {
   role: Role;
   displayName: string;
   email: string;
+  /** Id document students/stag-XXX (présences & notifications) */
+  stagiaireId?: string;
   photoURL?: string;
   poleId?: string;
   groupeId?: string;

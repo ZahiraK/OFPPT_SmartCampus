@@ -7,7 +7,8 @@ import {
 import { auth, isDemoMode } from '@/lib/firebase';
 import { DEMO_CREDENTIALS } from '@/lib/constants';
 import { resolveFirestoreUser } from '@/lib/authProfiles';
-import { useAuthStore, buildDemoUser } from '@/store/authStore';
+import { findStagiaireLogin } from '@/lib/stagiaireAccounts';
+import { useAuthStore, buildDemoUser, buildStagiaireUser } from '@/store/authStore';
 import type { Role, User } from '@/types';
 
 const ROLES = Object.keys(DEMO_CREDENTIALS) as Role[];
@@ -15,6 +16,7 @@ const ROLES = Object.keys(DEMO_CREDENTIALS) as Role[];
 function resolveDemoRole(email: string, password: string): Role | null {
   const e = email.trim().toLowerCase();
   const p = password.trim();
+  if (findStagiaireLogin(email, password)) return 'stagiaire';
   for (const role of ROLES) {
     const d = DEMO_CREDENTIALS[role];
     if (d.email.toLowerCase() === e && d.password === p) return role;
@@ -58,6 +60,11 @@ export function useAuth() {
   const login = useCallback(
     async (email: string, password: string, role: Role) => {
       if (isDemoMode) {
+        const stagiaire = findStagiaireLogin(email, password);
+        if (stagiaire) {
+          setUser(buildStagiaireUser(stagiaire));
+          return { success: true, role: 'stagiaire', roleAdjusted: role !== 'stagiaire' };
+        }
         const matched = resolveDemoRole(email, password);
         if (!matched) return { success: false, error: 'Identifiants incorrects' };
         setUser(buildDemoUser(matched));

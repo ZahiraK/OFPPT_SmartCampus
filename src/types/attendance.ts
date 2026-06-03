@@ -22,4 +22,6 @@ export interface FaceDetectionOverlay {
   bbox: [number, number, number, number];
   label?: string;
   confidence?: number;
+  /** ok = reconnu, warn = attente, spoof = photo / écran refusé */
+  variant?: 'ok' | 'warn' | 'spoof';
 }

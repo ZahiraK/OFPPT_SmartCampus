@@ -1,11 +1,24 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { DEMO_CREDENTIALS } from '@/lib/constants';
+import { findStagiaireLoginByEmail } from '@/lib/stagiaireAccounts';
 import type { Role, User } from '@/types';
 
 /** Profils connus par email (Firebase Auth sans doc users/ encore) */
 export function getKnownProfile(email: string, selectedRole?: Role): Omit<User, 'uid'> {
   const e = email.trim().toLowerCase();
+  const stagiaire = findStagiaireLoginByEmail(email);
+  if (stagiaire) {
+    return {
+      email: stagiaire.email,
+      displayName: stagiaire.displayName,
+      role: 'stagiaire',
+      stagiaireId: stagiaire.stagiaireId,
+      groupeId: stagiaire.groupeId,
+      filiereId: stagiaire.filiereId,
+      poleId: stagiaire.poleId,
+    };
+  }
   for (const role of Object.keys(DEMO_CREDENTIALS) as Role[]) {
     const cred = DEMO_CREDENTIALS[role];
     if (cred.email.toLowerCase() === e) {
@@ -13,6 +26,7 @@ export function getKnownProfile(email: string, selectedRole?: Role): Omit<User, 
         email: cred.email,
         displayName: cred.name,
         role,
+        stagiaireId: role === 'stagiaire' && e === 'youssef.elamrani@cmc.ma' ? 'stag-001' : undefined,
         poleId: role === 'formateur' || role === 'chefpole' ? 'pole-digital' : undefined,
       };
     }

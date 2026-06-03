@@ -33,6 +33,8 @@ import { StagiairesPage } from '@/pages/admin/StagiairesPage';
 
 import { ChefPoleDashboard } from '@/pages/chefpole/DashboardPage';
 import { GestionnaireDashboard } from '@/pages/gestionnaire/DashboardPage';
+import { GestionnaireJustificationsPage } from '@/pages/gestionnaire/JustificationsPage';
+import { GestionnaireAbsencesHistoryPage } from '@/pages/gestionnaire/AbsencesHistoryPage';
 
 function ProtectedRoute({ allowedRole }: { allowedRole: Role }) {
   const { user, loading } = useAuth();
@@ -154,7 +156,11 @@ const router = createBrowserRouter([
     children: [
       {
         element: <RoleLayout role="gestionnaire" />,
-        children: [{ path: 'dashboard', element: <GestionnaireDashboard /> }],
+        children: [
+          { path: 'dashboard', element: <GestionnaireDashboard /> },
+          { path: 'absences', element: <GestionnaireAbsencesHistoryPage /> },
+          { path: 'justifications', element: <GestionnaireJustificationsPage /> },
+        ],
       },
     ],
   },

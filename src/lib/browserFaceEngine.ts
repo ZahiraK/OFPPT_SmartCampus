@@ -1,5 +1,6 @@
 import * as faceapi from '@vladmandic/face-api';
 import { studentDisplayName } from '@/lib/faceMatch';
+import { computeTextureMotion, sampleFromLandmarks, type LivenessFrameSample } from '@/lib/livenessCheck';
 import type { Student, FaceMatchResult, FaceDetectionOverlay } from '@/types/attendance';
 
 const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model';
@@ -10,6 +11,19 @@ export interface StudentFaceRef {
   studentId: string;
   name: string;
   descriptor: Float32Array;
+}
+
+export interface LiveVideoFrame {
+  bbox: [number, number, number, number];
+  detScore: number;
+  livenessSample: LivenessFrameSample;
+  texturePatch: Uint8Array;
+}
+
+export interface LiveScanResult {
+  match: FaceMatchResult | null;
+  overlays: FaceDetectionOverlay[];
+  frame: LiveVideoFrame | null;
 }
 
 let modelsReady = false;
@@ -91,39 +105,16 @@ function boxToBbox(box: faceapi.Box): [number, number, number, number] {
   return [box.x, box.y, box.x + box.width, box.y + box.height];
 }
 
-export async function matchVideoToReferences(
-  video: HTMLVideoElement,
+function matchDescriptor(
+  descriptor: Float32Array,
   refs: StudentFaceRef[]
-): Promise<{ match: FaceMatchResult | null; overlays: FaceDetectionOverlay[] }> {
-  if (!modelsReady) {
-    return { match: null, overlays: [] };
-  }
-
-  const det = await faceapi
-    .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.35 }))
-    .withFaceLandmarks()
-    .withFaceDescriptor();
-
-  if (!det) {
-    return { match: null, overlays: [] };
-  }
-
-  const bbox = boxToBbox(det.detection.box);
-  const detScore = det.detection.score;
-
-  if (!refs.length) {
-    return {
-      match: null,
-      overlays: [{ bbox, label: 'Visage détecté', confidence: detScore }],
-    };
-  }
-
+): FaceMatchResult | null {
   let best: StudentFaceRef | null = null;
   let bestDist = Infinity;
   let secondDist = Infinity;
 
   for (const ref of refs) {
-    const d = faceapi.euclideanDistance(det.descriptor, ref.descriptor);
+    const d = faceapi.euclideanDistance(descriptor, ref.descriptor);
     if (d < bestDist) {
       secondDist = bestDist;
       bestDist = d;
@@ -133,30 +124,80 @@ export async function matchVideoToReferences(
     }
   }
 
-  if (!best || bestDist > MAX_DISTANCE) {
-    return {
-      match: null,
-      overlays: [{ bbox, label: 'Visage non identifié', confidence: detScore }],
-    };
-  }
-
-  if (secondDist < Infinity && secondDist - bestDist < AMBIGUITY_GAP) {
-    return {
-      match: null,
-      overlays: [{ bbox, label: 'Visage ambigu', confidence: detScore }],
-    };
-  }
+  if (!best || bestDist > MAX_DISTANCE) return null;
+  if (secondDist < Infinity && secondDist - bestDist < AMBIGUITY_GAP) return null;
 
   const confidence = Math.min(0.99, 0.75 + (1 - bestDist / MAX_DISTANCE) * 0.24);
-  const match: FaceMatchResult = {
+  return {
     studentId: best.studentId,
     name: best.name,
     confidence,
-    bbox,
   };
+}
+
+export async function scanLiveVideoFrame(
+  video: HTMLVideoElement,
+  refs: StudentFaceRef[],
+  prevTexturePatch?: Uint8Array | null
+): Promise<LiveScanResult> {
+  if (!modelsReady) {
+    return { match: null, overlays: [], frame: null };
+  }
+
+  const det = await faceapi
+    .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.28 }))
+    .withFaceLandmarks()
+    .withFaceDescriptor();
+
+  if (!det?.landmarks || !det.descriptor) {
+    return { match: null, overlays: [], frame: null };
+  }
+
+  const bbox = boxToBbox(det.detection.box);
+  const detScore = det.detection.score;
+  const { motion, patch } = computeTextureMotion(video, bbox, prevTexturePatch ?? null);
+  const frame: LiveVideoFrame = {
+    bbox,
+    detScore,
+    texturePatch: patch,
+    livenessSample: sampleFromLandmarks(det.landmarks, det.descriptor, video, bbox, prevTexturePatch),
+  };
+  frame.livenessSample.textureMotion = motion;
+
+  return { match: null, frame, overlays: [] };
+}
+
+/** Identification uniquement après validation vivacité */
+export function identifyLiveDescriptor(
+  descriptor: Float32Array,
+  refs: StudentFaceRef[],
+  bbox: [number, number, number, number]
+): LiveScanResult {
+  if (!refs.length) {
+    return { match: null, frame: null, overlays: [] };
+  }
+
+  const matched = matchDescriptor(descriptor, refs);
+  if (!matched) {
+    return {
+      match: null,
+      frame: null,
+      overlays: [{ bbox, label: 'Visage non identifié', variant: 'warn' }],
+    };
+  }
 
   return {
-    match,
-    overlays: [{ bbox, label: best.name, confidence }],
+    match: { ...matched, bbox },
+    frame: null,
+    overlays: [{ bbox, label: matched.name, confidence: matched.confidence, variant: 'ok' }],
   };
+}
+
+/** @deprecated Utiliser scanLiveVideoFrame */
+export async function matchVideoToReferences(
+  video: HTMLVideoElement,
+  refs: StudentFaceRef[]
+): Promise<{ match: FaceMatchResult | null; overlays: FaceDetectionOverlay[] }> {
+  const r = await scanLiveVideoFrame(video, refs);
+  return { match: r.match, overlays: r.overlays };
 }

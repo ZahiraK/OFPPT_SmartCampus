@@ -32,7 +32,7 @@ function BboxOverlay({
         const top = (by1 / videoHeight) * 100;
         const w = ((bx2 - bx1) / videoWidth) * 100;
         const h = ((by2 - by1) / videoHeight) * 100;
-        const confident = (o.confidence ?? 0) >= HIGH_CONFIDENCE;
+        const variant = o.variant ?? ((o.confidence ?? 0) >= HIGH_CONFIDENCE ? 'ok' : 'warn');
         return (
           <div
             key={i}
@@ -42,14 +42,18 @@ function BboxOverlay({
             <div
               className={cn(
                 'absolute inset-0 border-2 rounded-sm',
-                confident ? 'border-green-400' : 'border-amber-400'
+                variant === 'spoof' && 'border-red-500',
+                variant === 'ok' && 'border-green-400',
+                variant === 'warn' && 'border-amber-400'
               )}
             />
             {o.label && (
               <span
                 className={cn(
                   'absolute left-0 right-0 text-center text-xs font-bold text-white px-1 py-0.5 rounded',
-                  confident ? 'bg-green-600' : 'bg-amber-600'
+                  variant === 'spoof' && 'bg-red-600',
+                  variant === 'ok' && 'bg-green-600',
+                  variant === 'warn' && 'bg-amber-600'
                 )}
                 style={{ top: '100%', marginTop: '2px' }}
               >

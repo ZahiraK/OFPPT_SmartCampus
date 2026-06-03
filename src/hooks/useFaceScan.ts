@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   buildReferencesFromStudents,
+  identifyLiveDescriptor,
   loadBrowserFaceModels,
-  matchVideoToReferences,
+  scanLiveVideoFrame,
   type StudentFaceRef,
 } from '@/lib/browserFaceEngine';
+import { LivenessTracker } from '@/lib/livenessCheck';
 import { HIGH_CONFIDENCE } from '@/lib/faceMatch';
 import type { Student, FaceMatchResult, FaceDetectionOverlay } from '@/types/attendance';
 
-const SCAN_GAP_MS = 400;
+const SCAN_GAP_MS = 180;
 const COOLDOWN_MS = 2000;
 
 export function useFaceScan(
@@ -25,6 +27,7 @@ export function useFaceScan(
   const onRecognizedRef = useRef(onRecognized);
   const lastMarkAt = useRef<Record<string, number>>({});
   const refsRef = useRef<StudentFaceRef[]>([]);
+  const livenessRef = useRef(new LivenessTracker());
   const [modelsLoaded, setModelsLoaded] = useState(false);
   const [refsReady, setRefsReady] = useState(false);
 
@@ -58,7 +61,7 @@ export function useFaceScan(
         setRefsReady(n > 0);
         setStatus(
           n > 0
-            ? `${n} visages prêts — placez-vous devant la caméra`
+            ? `${n} visages prêts — rapprochez-vous puis clignez (pas de photo)`
             : 'Aucun visage dans les photos — relancez npm run import-students'
         );
       } catch (e) {
@@ -82,7 +85,6 @@ export function useFaceScan(
 
     setScanning(true);
     let cancelled = false;
-    let scanError = '';
 
     const tryMark = (match: FaceMatchResult) => {
       setLastMatch(match);
@@ -101,16 +103,73 @@ export function useFaceScan(
       if (!video || video.readyState < 2 || !video.videoWidth) return;
 
       try {
-        const result = await matchVideoToReferences(video, refsRef.current);
+        const detected = await scanLiveVideoFrame(
+          video,
+          refsRef.current,
+          livenessRef.current.getTexturePatch()
+        );
         if (cancelled) return;
-        setOverlays(result.overlays);
-        scanError = '';
-        if (result.match && refsRef.current.length > 0) {
-          tryMark(result.match);
+
+        if (!detected.frame) {
+          livenessRef.current.reset();
+          setOverlays([]);
+          setLastMatch(null);
+          setStatus('Aucun visage — centre votre visage dans le cadre');
+          return;
         }
+
+        const { bbox, livenessSample, texturePatch } = detected.frame;
+        livenessRef.current.setTexturePatch(texturePatch);
+        livenessRef.current.add(livenessSample);
+        const live = livenessRef.current.evaluate();
+
+        if (live.blockIdentity) {
+          setLastMatch(null);
+          if (live.isSpoof) {
+            setOverlays([]);
+            setStatus(live.hint);
+            return;
+          }
+          setOverlays([
+            {
+              bbox,
+              label: live.hint,
+              variant: 'warn',
+            },
+          ]);
+          setStatus(live.hint);
+          return;
+        }
+
+        if (!live.isLive || refsRef.current.length === 0) {
+          setLastMatch(null);
+          setOverlays([
+            { bbox, label: live.hint, variant: 'warn' },
+          ]);
+          setStatus(live.hint);
+          return;
+        }
+
+        const identified = identifyLiveDescriptor(
+          livenessSample.descriptor,
+          refsRef.current,
+          bbox
+        );
+
+        if (!identified.match) {
+          setLastMatch(null);
+          setOverlays(identified.overlays);
+          setStatus('Visage en direct — non reconnu dans la liste');
+          return;
+        }
+
+        setOverlays(identified.overlays);
+        setStatus('Visage réel confirmé — présence enregistrée');
+        tryMark(identified.match);
       } catch (e) {
-        scanError = e instanceof Error ? e.message : 'Erreur scan';
         setOverlays([]);
+        setLastMatch(null);
+        setStatus(e instanceof Error ? e.message : 'Erreur scan');
       }
     };
 
@@ -118,9 +177,6 @@ export function useFaceScan(
       while (!cancelled) {
         await runOnce();
         if (cancelled) break;
-        if (scanError) {
-          setStatus(`Scan : ${scanError}`);
-        }
         await new Promise((r) => setTimeout(r, SCAN_GAP_MS));
       }
     };
@@ -129,9 +185,10 @@ export function useFaceScan(
 
     return () => {
       cancelled = true;
+      livenessRef.current.reset();
       setScanning(false);
     };
   }, [enabled, modelsLoaded, videoRef]);
 
-  return { overlays, lastMatch, scanning, lowConfidence, apiError: null, status };
+  return { overlays, lastMatch, scanning, lowConfidence, apiError: null, status, refsReady };
 }
