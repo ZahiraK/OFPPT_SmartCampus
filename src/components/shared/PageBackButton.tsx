@@ -8,16 +8,23 @@ interface PageBackButtonProps {
   fallbackTo: string;
   label?: string;
   className?: string;
+  /** Toujours aller à fallbackTo (ex. quitter une page sans dépendre de l'historique) */
+  alwaysFallback?: boolean;
 }
 
-export function PageBackButton({ fallbackTo, label, className }: PageBackButtonProps) {
+export function PageBackButton({
+  fallbackTo,
+  label,
+  className,
+  alwaysFallback = false,
+}: PageBackButtonProps) {
   const navigate = useNavigate();
 
   const handleBack = () => {
-    if (window.history.length > 2) {
-      navigate(-1);
-    } else {
+    if (alwaysFallback || window.history.length <= 2) {
       navigate(fallbackTo);
+    } else {
+      navigate(-1);
     }
   };
 

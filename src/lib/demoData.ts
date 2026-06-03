@@ -6,7 +6,6 @@ import type {
   LostItem,
   Terrain,
   CoursFile,
-  Paiement,
   Evenement,
 } from '@/types';
 import { COLLECTIONS } from './constants';
@@ -263,25 +262,6 @@ const cours: CoursFile[] = [
   },
 ];
 
-const paiements: Paiement[] = [
-  {
-    id: 'pay1',
-    stagiaireId: 'stag-001',
-    date: new Date(now.getTime() - 30 * 86400000),
-    type: 'Frais de scolarité',
-    montant: 2500,
-    status: 'paid',
-  },
-  {
-    id: 'pay2',
-    stagiaireId: 'stag-001',
-    date: new Date(now.getTime() - 60 * 86400000),
-    type: 'Inscription',
-    montant: 500,
-    status: 'paid',
-  },
-];
-
 const evenements: Evenement[] = [
   {
     id: 'ev1',
@@ -312,7 +292,6 @@ const DEMO_MAP: Record<string, unknown[]> = {
   [COLLECTIONS.lostItems]: lostItems,
   [COLLECTIONS.terrains]: terrains,
   [COLLECTIONS.cours]: cours,
-  [COLLECTIONS.paiements]: paiements,
   [COLLECTIONS.evenements]: evenements,
   [COLLECTIONS.activity]: activity,
   stagiaires: STAGIAIRES,

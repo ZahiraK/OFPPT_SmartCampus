@@ -24,7 +24,6 @@ export const t = {
     demandes: 'Demandes',
     terrain: 'Terrains',
     lostFound: 'Objets trouvés',
-    paiement: 'Paiement',
     presenceSession: 'Séance présence',
     uploadCours: 'Upload cours',
     absences: 'Absences',
@@ -52,6 +51,7 @@ export const t = {
     welcome: 'Bonjour',
     logout: 'Déconnexion',
     back: 'Retour',
+    quit: 'Quitter',
   },
   presence: {
     presentiel: 'Présentiel',
