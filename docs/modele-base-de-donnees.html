@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CMC SmartCampus — Modélisation BDD</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #f6fbfc;
+      --card: #ffffff;
+      --teal: #2baabc;
+      --teal-soft: #e8f6f8;
+      --mint: #d4f0e8;
+      --text: #2d3a3f;
+      --muted: #6b7878;
+      --border: #e2ecef;
+      --accent: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: linear-gradient(160deg, var(--bg) 0%, #eef8f5 50%, #fff9f0 100%);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem 3rem; }
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+      padding: 2rem;
+      background: var(--card);
+      border-radius: 24px;
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 32px rgba(43, 170, 188, 0.08);
+    }
+    h1 { margin: 0; font-size: 1.75rem; color: var(--teal); font-weight: 800; }
+    .sub { color: var(--muted); margin-top: 0.5rem; font-size: 0.95rem; }
+    .badge {
+      display: inline-block;
+      margin-top: 1rem;
+      padding: 0.35rem 0.9rem;
+      background: var(--teal-soft);
+      color: var(--teal);
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    section {
+      background: var(--card);
+      border-radius: 20px;
+      padding: 1.5rem 1.75rem;
+      margin-bottom: 1.25rem;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.03);
+    }
+    h2 {
+      margin: 0 0 1rem;
+      font-size: 1.15rem;
+      color: var(--teal);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    h2 span { font-size: 1.3rem; }
+    p { margin: 0 0 0.75rem; color: var(--muted); font-size: 0.92rem; }
+    .mermaid { background: var(--teal-soft); border-radius: 16px; padding: 1rem; margin: 1rem 0; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      margin-top: 0.5rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.6rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+    th { background: var(--teal-soft); color: var(--teal); font-weight: 600; }
+    tr:hover td { background: #fafdfe; }
+    .pk { color: var(--teal); font-weight: 700; }
+    .fk { color: #6366f1; font-size: 0.8rem; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 768px) { .grid2 { grid-template-columns: 1fr; } }
+    .pill {
+      display: inline-block;
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      background: var(--mint);
+      color: #1a6b5c;
+      margin: 0.1rem;
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin-top: 2rem;
+    }
+    a { color: var(--teal); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>CMC SmartCampus</h1>
+      <p class="sub">Modélisation de la base de données — Hackathon OFPPT</p>
+      <span class="badge">Firebase Firestore (NoSQL) + Storage</span>
+    </header>
+
+    <section>
+      <h2><span>☁️</span> Choix technique</h2>
+      <p>
+        Données stockées en <strong>collections Firestore</strong> (documents JSON).
+        Fichiers cours/TP dans <strong>Firebase Storage</strong> (URL dans <code>cours</code>).
+        Authentification via <strong>Firebase Auth</strong> (5 rôles).
+      </p>
+      <div class="grid2">
+        <div>
+          <strong>Avantages hackathon</strong>
+          <ul style="color:var(--muted);font-size:0.9rem;padding-left:1.2rem">
+            <li>Déploiement rapide, temps réel</li>
+            <li>Mode démo sans serveur (localStorage)</li>
+            <li>Règles de sécurité par rôle</li>
+          </ul>
+        </div>
+        <div>
+          <strong>Rôles applicatifs</strong>
+          <p>
+            <span class="pill">stagiaire</span>
+            <span class="pill">formateur</span>
+            <span class="pill">admin</span>
+            <span class="pill">chefpole</span>
+            <span class="pill">gestionnaire</span>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2><span>🗺️</span> Schéma conceptuel (MCD)</h2>
+      <div class="mermaid">
+erDiagram
+    POLE ||--o{ FILIERE : contient
+    FILIERE ||--o{ GROUPE : contient
+    GROUPE ||--o{ USER : stagiaires
+    POLE ||--o{ MODULE : propose
+    MODULE ||--o{ SESSION : planifie
+    GROUPE ||--o{ SESSION : suit
+    USER_FORMATEUR ||--o{ SESSION : anime
+    SESSION ||--o{ PRESENCE : genere
+    USER_STAGIAIRE ||--o{ PRESENCE : a
+    GROUPE ||--o{ COURS : publie
+    MODULE ||--o{ COURS : classe
+    USER_STAGIAIRE ||--o{ MODULE_GRADE : notes
+    USER_STAGIAIRE ||--o{ DEMANDE : depose
+    USER_STAGIAIRE ||--o{ LOST_ITEM : signale
+    TERRAIN ||--o{ RESERVATION : reserve
+    POLE ||--o{ EVENEMENT : organise
+
+    POLE { string id PK string name string color }
+    FILIERE { string id PK string poleId FK string name }
+    GROUPE { string id PK string filiereId FK string name }
+    USER { string uid PK enum role string email string groupeId FK }
+    SESSION { string id PK datetime dateTime string type string salle }
+    PRESENCE { string stagiaireId FK string sessionId FK enum status }
+    COURS { string id PK enum type cours_tp_annonce string classId string moduleId FK }
+    MODULE_GRADE { string id PK float cc1 float cc2 float cc3 float efm boolean published }
+      </div>
+    </section>
+
+    <section>
+      <h2><span>📦</span> Collections Firestore</h2>
+      <table>
+        <thead>
+          <tr><th>Collection</th><th>Clé</th><th>Description</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>users</strong></td><td class="pk">uid</td><td>Comptes (rôle, email, poleId, groupeId, CEF…)</td></tr>
+          <tr><td><strong>poles</strong></td><td class="pk">id</td><td>Pôles de formation (Digital, Pêche, Gestion…)</td></tr>
+          <tr><td><strong>filieres</strong></td><td class="pk">id</td><td>Filières <span class="fk">→ poleId</span></td></tr>
+          <tr><td><strong>groupes</strong></td><td class="pk">id</td><td>Groupes / classes <span class="fk">→ filiereId</span></td></tr>
+          <tr><td><strong>modules</strong></td><td class="pk">id</td><td>Modules pédagogiques (React, BDD, English…)</td></tr>
+          <tr><td><strong>sessions</strong></td><td class="pk">id</td><td>Séances EDT (présentiel / online / langues)</td></tr>
+          <tr><td><strong>presences</strong></td><td class="pk">id</td><td>Feuille de présence <span class="fk">stagiaire + session</span></td></tr>
+          <tr><td><strong>moduleGrades</strong></td><td class="pk">id</td><td>Notes OFPPT (CC1-3, EFM, moyennes)</td></tr>
+          <tr><td><strong>cours</strong></td><td class="pk">id</td><td>Ressources : <em>cours</em>, <em>tp</em>, <em>announcement</em></td></tr>
+          <tr><td><strong>demandes</strong></td><td class="pk">id</td><td>Demandes admin + réclamations notes</td></tr>
+          <tr><td><strong>lostItems</strong></td><td class="pk">id</td><td>Objets perdus / trouvés</td></tr>
+          <tr><td><strong>terrains</strong></td><td class="pk">id</td><td>Terrains sportifs</td></tr>
+          <tr><td><strong>reservations</strong></td><td class="pk">id</td><td>Réservations créneaux</td></tr>
+          <tr><td><strong>evenements</strong></td><td class="pk">id</td><td>Événements campus</td></tr>
+          <tr><td><strong>activity</strong></td><td class="pk">id</td><td>Fil d’activité (dashboard)</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2><span>📄</span> Détail — Collection <code>cours</code></h2>
+      <table>
+        <thead><tr><th>Attribut</th><th>Type</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td class="pk">id</td><td>string</td><td>Identifiant document</td></tr>
+          <tr><td>classId</td><td>string</td><td>Classe formateur (ex. cls-dev101)</td></tr>
+          <tr><td>groupeCode</td><td>string</td><td>Code groupe (ex. DEV101)</td></tr>
+          <tr><td>moduleId</td><td>string</td><td>Module (React, English…)</td></tr>
+          <tr><td>type</td><td>enum</td><td><strong>cours</strong> | <strong>tp</strong> | <strong>announcement</strong></td></tr>
+          <tr><td>name</td><td>string</td><td>Titre / nom fichier</td></tr>
+          <tr><td>content</td><td>string?</td><td>Texte (annonces uniquement)</td></tr>
+          <tr><td>url</td><td>string?</td><td>Lien Storage (fichiers)</td></tr>
+          <tr><td>uploadDate</td><td>timestamp</td><td>Date publication</td></tr>
+          <tr><td>formateurName</td><td>string</td><td>Auteur</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2><span>📄</span> Détail — Collection <code>moduleGrades</code> (notes OFPPT)</h2>
+      <table>
+        <thead><tr><th>Attribut</th><th>Type</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>cef / stagiaireId</td><td>string</td><td>Stagiaire</td></tr>
+          <tr><td>moduleCode</td><td>string</td><td>Ex. M205</td></tr>
+          <tr><td>cc1, cc2, cc3, efm</td><td>number?</td><td>Contrôles continus + EFM</td></tr>
+          <tr><td>moyenneControles</td><td>number?</td><td>Moyenne CC (calculée)</td></tr>
+          <tr><td>moyenneModule</td><td>number?</td><td>Moyenne finale module</td></tr>
+          <tr><td>published</td><td>boolean</td><td>Visible stagiaire</td></tr>
+          <tr><td>anneeFormation</td><td>1 | 2</td><td>1ère ou 2ème année</td></tr>
+          <tr><td>academicYear</td><td>string</td><td>Ex. 2025-2026</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2><span>🔗</span> Règles métier clés</h2>
+      <ul style="color:var(--muted);font-size:0.9rem;padding-left:1.2rem">
+        <li>Un stagiaire appartient à un <strong>groupe</strong> → une filière → un pôle.</li>
+        <li>Présence : scan facial / manuel (présentiel) ou checklist (en ligne).</li>
+        <li>Cours stagiaire : filtrage par <strong>module</strong> + onglets Cours / TP / Annonce.</li>
+        <li>Notes : import Excel formateur → publication → réclamation possible.</li>
+        <li>Index recommandés : <code>presences(sessionId)</code>, <code>cours(classId, moduleId)</code>.</li>
+      </ul>
+    </section>
+
+    <footer>
+      CMC SmartCampus · OFPPT Hackathon · Ouvrir aussi
+      <a href="architecture-projet.html">Architecture projet</a>
+    </footer>
+  </div>
+  <script>mermaid.initialize({ startOnLoad: true, theme: 'neutral', securityLevel: 'loose' });</script>
+</body>
+</html>

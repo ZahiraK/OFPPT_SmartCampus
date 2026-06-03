@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CMC SmartCampus — Architecture</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #faf8f5;
+      --card: #ffffff;
+      --teal: #2baabc;
+      --teal-soft: #e8f6f8;
+      --peach: #fff0e6;
+      --lavender: #f3f0ff;
+      --text: #2d3a3f;
+      --muted: #6b7878;
+      --border: #ebe6e0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: linear-gradient(180deg, var(--bg) 0%, var(--teal-soft) 40%, var(--lavender) 100%);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem 3rem; }
+    header {
+      text-align: center;
+      padding: 2rem;
+      background: var(--card);
+      border-radius: 24px;
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 32px rgba(43, 170, 188, 0.1);
+      margin-bottom: 1.5rem;
+    }
+    h1 { margin: 0; font-size: 1.75rem; color: var(--teal); font-weight: 800; }
+    .sub { color: var(--muted); margin-top: 0.5rem; }
+    section {
+      background: var(--card);
+      border-radius: 20px;
+      padding: 1.5rem 1.75rem;
+      margin-bottom: 1.25rem;
+      border: 1px solid var(--border);
+    }
+    h2 { margin: 0 0 1rem; font-size: 1.15rem; color: var(--teal); }
+    p { margin: 0 0 0.75rem; color: var(--muted); font-size: 0.92rem; }
+    .mermaid { background: #fafdfe; border-radius: 16px; padding: 1rem; margin: 1rem 0; border: 1px dashed var(--border); }
+    .stack {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin: 1rem 0;
+    }
+    .tech {
+      padding: 0.45rem 0.85rem;
+      border-radius: 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: var(--teal-soft);
+      color: var(--teal);
+    }
+    .tech.alt { background: var(--peach); color: #b45309; }
+    .tech.alt2 { background: var(--lavender); color: #5b21b6; }
+    .tree {
+      font-family: ui-monospace, monospace;
+      font-size: 0.8rem;
+      background: #f8fafb;
+      padding: 1rem 1.25rem;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      line-height: 1.7;
+      color: #374151;
+      overflow-x: auto;
+    }
+    .roles {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 0.75rem;
+      margin-top: 1rem;
+    }
+    .role-card {
+      padding: 1rem;
+      border-radius: 14px;
+      text-align: center;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+    }
+    .role-card.s { background: #ecfdf5; color: #047857; }
+    .role-card.f { background: var(--teal-soft); color: var(--teal); }
+    .role-card.a { background: var(--peach); color: #c2410c; }
+    .role-card.c { background: var(--lavender); color: #6d28d9; }
+    .role-card.g { background: #f1f5f9; color: #475569; }
+    .flow-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 1rem;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    .flow-step:last-child { border: none; }
+    .num {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      background: var(--teal);
+      color: white;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.8rem; font-weight: 700; flex-shrink: 0;
+    }
+    footer { text-align: center; color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
+    a { color: var(--teal); }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>CMC SmartCampus</h1>
+      <p class="sub">Architecture du projet — Présentation jury Hackathon</p>
+      <div class="stack" style="justify-content:center;margin-top:1rem">
+        <span class="tech">React 19</span>
+        <span class="tech">TypeScript</span>
+        <span class="tech">Vite</span>
+        <span class="tech alt">Firebase</span>
+        <span class="tech alt2">Tailwind CSS</span>
+      </div>
+    </header>
+
+    <section>
+      <h2>Vue d’ensemble (3 tiers)</h2>
+      <div class="mermaid">
+flowchart TB
+    subgraph Client["🖥️ Client — Navigateur"]
+        UI[React SPA]
+        Router[React Router]
+        Store[Zustand Auth]
+    end
+    subgraph Firebase["☁️ Firebase Cloud"]
+        Auth[Authentication]
+        FS[(Firestore)]
+        ST[Storage fichiers]
+    end
+    subgraph Optional["🔮 Optionnel"]
+        API[API Reconnaissance faciale]
+    end
+    UI --> Router
+    UI --> Store
+    Store --> Auth
+    UI --> FS
+    UI --> ST
+    UI -.-> API
+      </div>
+      <p>Application <strong>Single Page Application (SPA)</strong> : tout le rendu côté client, données via SDK Firebase.</p>
+    </section>
+
+    <section>
+      <h2>Architecture en couches</h2>
+      <div class="mermaid">
+flowchart LR
+    subgraph Presentation["Présentation"]
+        P1[pages/]
+        P2[components/]
+    end
+    subgraph Application["Application"]
+        H[hooks/]
+        R[router/]
+    end
+    subgraph Domaine["Domaine & services"]
+        L[lib/]
+        T[types/]
+    end
+    subgraph Data["Données"]
+        FB[firebase.ts]
+        DD[demoData + localStorage]
+    end
+    P1 --> H
+    P2 --> H
+    H --> L
+    L --> FB
+    L --> DD
+    R --> P1
+      </div>
+    </section>
+
+    <section>
+      <h2>Structure du dépôt</h2>
+      <div class="tree">
+src/
+├── pages/              # Écrans par rôle
+│   ├── auth/           # Login
+│   ├── stagiaire/      # EDT, présence, notes, cours, demandes…
+│   ├── formateur/      # Classes, upload, séance présence, notes
+│   ├── admin/          # EDT builder, demandes, terrains…
+│   ├── chefpole/       # Dashboard pôle
+│   └── gestionnaire/
+├── components/
+│   ├── layout/         # Sidebar, Topbar, AppShell
+│   ├── ui/             # Button, Card, Input…
+│   ├── shared/         # Composants réutilisables
+│   ├── formateur/       # ClassCard, SessionGroupPicker…
+│   └── stagiaire/      # ModuleCard, notes, événements
+├── hooks/              # useAuth, useFirestore, useClassResources…
+├── lib/                # Logique métier, demo, i18n, firebase
+├── router/             # Routes + guards par rôle
+├── store/              # authStore (Zustand)
+└── types/              # Modèles TypeScript
+      </div>
+    </section>
+
+    <section>
+      <h2>Portails & rôles</h2>
+      <div class="roles">
+        <div class="role-card s">Stagiaire<br><small>EDT, cours, notes</small></div>
+        <div class="role-card f">Formateur<br><small>Classes, présence</small></div>
+        <div class="role-card a">Admin<br><small>Gestion campus</small></div>
+        <div class="role-card c">Chef de pôle<br><small>Vue pôle</small></div>
+        <div class="role-card g">Gestionnaire<br><small>Opérations</small></div>
+      </div>
+      <p style="margin-top:1rem">Chaque rôle a un <strong>layout dédié</strong> (sidebar différente) et des <strong>routes protégées</strong>.</p>
+    </section>
+
+    <section>
+      <h2>Flux principaux</h2>
+      <div class="flow-step">
+        <span class="num">1</span>
+        <div><strong>Connexion</strong> — Sélection du rôle + email/mot de passe → Firebase Auth ou mode démo.</div>
+      </div>
+      <div class="flow-step">
+        <span class="num">2</span>
+        <div><strong>Formateur — Classes</strong> — Dashboard type Google Classroom → choix groupe → upload Cours/TP/Annonce par module.</div>
+      </div>
+      <div class="flow-step">
+        <span class="num">3</span>
+        <div><strong>Formateur — Présence</strong> — Sélection groupe → scan facial (présentiel) ou checklist (en ligne).</div>
+      </div>
+      <div class="flow-step">
+        <span class="num">4</span>
+        <div><strong>Stagiaire — Cours</strong> — Grille modules colorés → onglets Cours / TP / Annonce + notifications.</div>
+      </div>
+      <div class="flow-step">
+        <span class="num">5</span>
+        <div><strong>Notes OFPPT</strong> — Import Excel formateur → publication → consultation + réclamations stagiaire.</div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Stack technique détaillée</h2>
+      <div class="grid2">
+        <div>
+          <p><strong>Frontend</strong></p>
+          <div class="stack">
+            <span class="tech">React 19</span>
+            <span class="tech">TypeScript</span>
+            <span class="tech">Vite 8</span>
+            <span class="tech">Tailwind 3</span>
+            <span class="tech">React Router 7</span>
+            <span class="tech">Zustand</span>
+            <span class="tech">React Hook Form + Zod</span>
+            <span class="tech">Recharts</span>
+            <span class="tech">Lucide icons</span>
+          </div>
+        </div>
+        <div>
+          <p><strong>Backend / BaaS</strong></p>
+          <div class="stack">
+            <span class="tech alt">Firebase Auth</span>
+            <span class="tech alt">Cloud Firestore</span>
+            <span class="tech alt">Firebase Storage</span>
+            <span class="tech alt2">Mode démo localStorage</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Sécurité & déploiement</h2>
+      <ul style="color:var(--muted);font-size:0.9rem;padding-left:1.2rem">
+        <li><strong>Guards</strong> : <code>ProtectedRoute</code> vérifie le rôle avant chaque portail.</li>
+        <li><strong>Firestore Rules</strong> : accès lecture/écriture selon <code>request.auth</code> et rôle (à durcir en prod).</li>
+        <li><strong>Build</strong> : <code>npm run build</code> → dossier <code>dist/</code> (hébergement Firebase Hosting / Netlify).</li>
+        <li><strong>Reconnaissance faciale</strong> : mock en démo ; branchement API DeepFace prévu.</li>
+      </ul>
+    </section>
+
+    <footer>
+      CMC SmartCampus · Hackathon OFPPT · Voir aussi
+      <a href="modele-base-de-donnees.html">Modélisation BDD</a>
+    </footer>
+  </div>
+  <script>mermaid.initialize({ startOnLoad: true, theme: 'neutral', securityLevel: 'loose' });</script>
+</body>
+</html>
