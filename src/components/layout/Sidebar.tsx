@@ -23,7 +23,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { t } from '@/lib/i18n';
 import { APP_VERSION } from '@/lib/constants';
 import type { Role } from '@/types';
-import logo from '@/assets/logo.png';
+import logoIcon from '@/assets/logo-icon.png';
 
 const NAV_BY_ROLE: Record<Role, { to: string; label: string; icon: React.ElementType }[]> = {
   stagiaire: [
@@ -90,12 +90,13 @@ export function Sidebar({ role, displayName, open, onClose }: SidebarProps) {
       )}
       <aside
         className={cn(
-          'fixed top-0 left-0 z-50 h-full w-[var(--sidebar-width)] bg-white shadow-sidebar flex flex-col transition-transform duration-300 lg:translate-x-0 lg:static lg:z-auto',
-          open ? 'translate-x-0' : '-translate-x-full'
+          'fixed top-0 left-0 z-50 h-screen w-[var(--sidebar-width)] bg-white shadow-sidebar flex flex-col transition-transform duration-300',
+          'lg:translate-x-0',
+          open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         )}
       >
-        <div className="bg-primary-400 px-5 py-4 min-h-[90px] flex items-center gap-3">
-          <img src={logo} alt="CMC" className="w-10 h-10 object-contain brightness-0 invert" />
+        <div className="bg-primary-400 px-5 py-4 min-h-[90px] flex items-center gap-3 shrink-0">
+          <img src={logoIcon} alt="CMC" className="w-11 h-11 object-contain bg-white rounded-lg p-1 shrink-0" />
           <div className="flex-1 flex items-center justify-end gap-3">
             <div className="text-right">
               <p className="text-white font-bold text-sm leading-tight">{displayName}</p>
@@ -107,7 +108,7 @@ export function Sidebar({ role, displayName, open, onClose }: SidebarProps) {
           </div>
         </div>
 
-        <nav className="flex-1 overflow-y-auto py-2">
+        <nav className="flex-1 overflow-y-auto overflow-x-hidden py-2">
           {items.map((item, i) => (
             <div key={item.to}>
               <NavLink
@@ -130,7 +131,7 @@ export function Sidebar({ role, displayName, open, onClose }: SidebarProps) {
           ))}
         </nav>
 
-        <footer className="px-5 py-4 border-t border-neutral-100 space-y-3">
+        <footer className="px-5 py-4 border-t border-neutral-100 space-y-3 shrink-0">
           <button
             type="button"
             onClick={handleLogout}

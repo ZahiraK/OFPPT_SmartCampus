@@ -13,7 +13,8 @@ import { DEMO_CREDENTIALS, ROLE_ROUTES } from '@/lib/constants';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { Role } from '@/types';
-import logo from '@/assets/logo.png';
+import logoIcon from '@/assets/logo-icon.png';
+import logoFull from '@/assets/logo.png';
 
 const roles: Role[] = ['stagiaire', 'formateur', 'admin', 'chefpole', 'gestionnaire'];
 
@@ -60,7 +61,8 @@ export function LoginPage() {
 
   return (
     <div className="min-h-screen bg-dot-grid flex flex-col items-center justify-center p-4" style={{ backgroundColor: 'var(--bg-app)' }}>
-      <img src={logo} alt="CMC" className="w-[120px] mb-4" />
+      <img src={logoIcon} alt="CMC" className="w-20 h-20 object-contain mb-3" />
+      <img src={logoFull} alt="Cités des Métiers et des Compétences" className="w-[200px] max-w-full mb-4" />
       <h1 className="text-2xl font-bold text-primary-400">{t.appName}</h1>
       <p className="text-sm text-neutral-400 mt-1 mb-8">{t.appSubtitle}</p>
 

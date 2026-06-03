@@ -65,7 +65,7 @@ export function StagiaireDashboard() {
       <div>
         <h2 className="text-lg font-bold text-neutral-800 mb-3">Actions rapides</h2>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <Link to="/stagiaire/presence"><Button variant="secondary" className="w-full"><ClipboardCheck size={16} className="mr-2" />Check-in</Button></Link>
+          <Link to="/stagiaire/presence"><Button variant="secondary" className="w-full"><ClipboardCheck size={16} className="mr-2" />Ma présence</Button></Link>
           <Link to="/stagiaire/demandes"><Button variant="secondary" className="w-full"><FileText size={16} className="mr-2" />Nouvelle demande</Button></Link>
           <Link to="/stagiaire/terrain"><Button variant="secondary" className="w-full"><MapPin size={16} className="mr-2" />Réserver terrain</Button></Link>
           <Link to="/stagiaire/lost-found"><Button variant="secondary" className="w-full"><Search size={16} className="mr-2" />Objets trouvés</Button></Link>

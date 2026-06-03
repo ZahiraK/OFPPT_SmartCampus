@@ -7,6 +7,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { useAuth } from '@/hooks/useAuth';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import logoIcon from '@/assets/logo-icon.png';
 
 interface TopbarProps {
   displayName: string;
@@ -27,7 +28,7 @@ export function Topbar({ displayName, photoURL, onMenuClick }: TopbarProps) {
   };
 
   return (
-    <header className="h-[60px] bg-white border-b border-neutral-100 shadow-sm flex items-center px-4 lg:px-6 shrink-0">
+    <header className="sticky top-0 z-30 h-[60px] bg-white border-b border-neutral-100 shadow-sm flex items-center px-4 lg:px-6 shrink-0">
       <button
         type="button"
         onClick={onMenuClick}
@@ -35,12 +36,14 @@ export function Topbar({ displayName, photoURL, onMenuClick }: TopbarProps) {
       >
         <Menu size={22} />
       </button>
-      <span className="hidden lg:block text-primary-400 font-bold text-lg ml-2">
-        {t.appName}
-      </span>
-      <span className="lg:hidden flex-1 text-center text-primary-400 font-bold text-base">
-        {t.appName}
-      </span>
+      <div className="hidden lg:flex items-center gap-3 ml-2">
+        <img src={logoIcon} alt="CMC" className="w-9 h-9 object-contain" />
+        <span className="text-primary-400 font-bold text-lg">{t.appName}</span>
+      </div>
+      <div className="lg:hidden flex-1 flex items-center justify-center gap-2">
+        <img src={logoIcon} alt="CMC" className="w-8 h-8 object-contain" />
+        <span className="text-primary-400 font-bold text-base">{t.appName}</span>
+      </div>
       <div className="flex items-center gap-2 ml-auto">
         <NotifBell />
         <div className="relative pl-2 border-l border-neutral-100">

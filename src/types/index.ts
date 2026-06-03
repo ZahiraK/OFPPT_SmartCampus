@@ -58,6 +58,7 @@ export interface Presence {
   id?: string;
   stagiaireId: string;
   sessionId: string;
+  moduleName?: string;
   status: 'présent' | 'absent';
   method: 'facial' | 'code' | 'manual';
   timestamp: Date;
