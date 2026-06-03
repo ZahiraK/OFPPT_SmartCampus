@@ -6,6 +6,8 @@ import {
 } from 'firebase/firestore';
 import { db, isDemoMode } from './firebase';
 import { COLLECTIONS } from './constants';
+import { getDemoStudents, DEFAULT_GROUPE_DEMO } from './demoFaceData';
+import { ATTENDANCE_COLLECTIONS } from '@/services/attendanceService';
 
 const POLES = [
   { id: 'pole-digital', name: 'Digital / AI', color: '#2BAABC', chefId: 'chef-001' },
@@ -121,6 +123,22 @@ export async function seedDatabase(): Promise<{ ok: boolean; message: string }> 
     }
   }
   await sessionsBatch.commit();
+
+  const studentsBatch = writeBatch(db);
+  for (const s of getDemoStudents()) {
+    studentsBatch.set(doc(db, ATTENDANCE_COLLECTIONS.students, s.id), {
+      nom: s.nom,
+      prenom: s.prenom,
+      groupe: s.groupe || DEFAULT_GROUPE_DEMO,
+      email: s.email,
+      photoURL: s.photoURL ?? '',
+      embedding: s.embedding ?? [],
+      totalAbsences: s.totalAbsences ?? 0,
+      absencesNonJustifiees: s.absencesNonJustifiees ?? 0,
+      createdAt: Timestamp.now(),
+    });
+  }
+  await studentsBatch.commit();
 
   await setDoc(doc(db, COLLECTIONS.demandes, 'd1'), {
     stagiaireId: 'stag-001',

@@ -50,8 +50,12 @@ export function LoginPage() {
   const onSubmit = async (data: LoginForm) => {
     const result = await login(data.email, data.password, selectedRole);
     if (result.success) {
+      const routeRole = result.role ?? selectedRole;
+      if (result.roleAdjusted) {
+        toast.info(`Connecté en tant que ${t.roles[routeRole]}`);
+      }
       toast.success('Connexion réussie');
-      navigate(ROLE_ROUTES[selectedRole]);
+      navigate(ROLE_ROUTES[routeRole]);
     } else {
       toast.error(result.error ?? 'Erreur de connexion');
     }

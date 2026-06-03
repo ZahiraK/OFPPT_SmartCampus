@@ -5,6 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:api": "node scripts/face-api-mock.mjs",
+    "import-students": "node import-students.js",
+    "setup-users": "node scripts/setup-firebase-users.js",
+    "importStudents": "node importStudents.js",
+    "importStudents:dry": "node importStudents.js --dry-run",
+    "create-excel-template": "node scripts/create-excel-template.js",
+    "upload-photos": "node upload-student-photos.js",
     "build": "tsc && vite build",
     "preview": "vite preview"
   },
@@ -21,8 +28,12 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",
+    "@vladmandic/face-api": "^1.7.15",
+    "cloudinary": "^2.10.0",
     "clsx": "^2.1.1",
+    "dotenv": "^16.6.1",
     "firebase": "^12.14.0",
+    "firebase-admin": "^13.10.0",
     "lucide-react": "^1.17.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",

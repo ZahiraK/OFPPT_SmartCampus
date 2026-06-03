@@ -16,6 +16,18 @@ npm install
 npm run dev
 ```
 
+## Import élèves (Excel + photos → Cloudinary + Firestore)
+
+```bash
+npm run create-excel-template   # génère data/eleves.xlsx
+# Placer les photos dans photos/stag-001.jpg, …
+# Télécharger firebase-service-account.json (voir docs/IMPORT_STUDENTS.md)
+npm run importStudents:dry      # test
+npm run importStudents          # import réel
+```
+
+Guide complet : [docs/IMPORT_STUDENTS.md](docs/IMPORT_STUDENTS.md)
+
 Ouvrir [http://localhost:5173](http://localhost:5173)
 
 ## Connexion démo
