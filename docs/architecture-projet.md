@@ -192,4 +192,4 @@ Hébergement possible : **Firebase Hosting**, Netlify, Vercel.
 
 ---
 
-[Voir modélisation BDD →](./modele-base-de-donnees.md)
+[Voir modélisation BDD →](./modele-base-de-donnees.md) · [Diagramme de classes →](./diagramme-classes.md)

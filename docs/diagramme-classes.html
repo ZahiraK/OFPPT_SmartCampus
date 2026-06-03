@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CMC SmartCampus — Diagramme de classes</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #f5f9fc;
+      --card: #fff;
+      --teal: #2baabc;
+      --teal-soft: #e8f6f8;
+      --text: #2d3a3f;
+      --muted: #6b7878;
+      --border: #e2ecef;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: linear-gradient(180deg, var(--bg), #eef8f5 60%, #f3f0ff);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem 3rem; }
+    header {
+      text-align: center;
+      padding: 2rem;
+      background: var(--card);
+      border-radius: 24px;
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 32px rgba(43, 170, 188, 0.08);
+      margin-bottom: 1.25rem;
+    }
+    h1 { margin: 0; color: var(--teal); font-size: 1.75rem; }
+    .sub { color: var(--muted); margin-top: 0.5rem; font-size: 0.95rem; }
+    section {
+      background: var(--card);
+      border-radius: 20px;
+      padding: 1.5rem;
+      margin-bottom: 1.25rem;
+      border: 1px solid var(--border);
+    }
+    h2 { margin: 0 0 1rem; font-size: 1.1rem; color: var(--teal); }
+    p { color: var(--muted); font-size: 0.9rem; margin: 0 0 0.75rem; }
+    .mermaid {
+      background: var(--teal-soft);
+      border-radius: 16px;
+      padding: 1rem;
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: var(--teal-soft); color: var(--teal); }
+    footer { text-align: center; color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
+    a { color: var(--teal); }
+    nav { text-align: center; margin-bottom: 1rem; }
+    nav a { margin: 0 0.5rem; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Diagramme de classes</h1>
+      <p class="sub">CMC SmartCampus — Modèle domaine UML</p>
+    </header>
+    <nav>
+      <a href="index.html">Accueil docs</a> ·
+      <a href="diagramme-classes.md">Version Markdown</a> ·
+      <a href="modele-base-de-donnees.html">BDD</a> ·
+      <a href="architecture-projet.html">Architecture</a>
+    </nav>
+
+    <section>
+      <h2>Vue globale — entités métier</h2>
+      <p>Correspondance : <code>src/types/index.ts</code></p>
+      <div class="mermaid">
+classDiagram
+    direction TB
+    class User {
+        +uid
+        +role
+        +email
+        +groupeId
+        +cef
+    }
+    class Pole { +id +name +color }
+    class Filiere { +id +name +poleId }
+    class Groupe { +id +name +filiereId }
+    class Module { +id +name }
+    class Session { +id +moduleId +formateurId +groupeId +dateTime +type }
+    class Presence { +stagiaireId +sessionId +status +method }
+    class ModuleGrade { +stagiaireId +moduleCode +cc1 +cc2 +cc3 +efm +published }
+    class CoursFile { +id +classId +type +name +url }
+    class Demande { +id +stagiaireId +type +status }
+    class Terrain { +id +name +capacity }
+    class Reservation { +stagiaireId +terrainId +date }
+    class Evenement { +id +title +date +location }
+    Pole "1" --> "*" Filiere
+    Filiere "1" --> "*" Groupe
+    Groupe "1" --> "*" User
+    Module "1" --> "*" Session
+    Groupe "1" --> "*" Session
+    User "1" --> "*" Session
+    Session "1" --> "*" Presence
+    User "1" --> "*" Presence
+    User "1" --> "*" ModuleGrade
+    Groupe "1" --> "*" CoursFile
+    User "1" --> "*" Demande
+    Terrain "1" --> "*" Reservation
+      </div>
+    </section>
+
+    <section>
+      <h2>Énumérations</h2>
+      <div class="mermaid">
+classDiagram
+    class Role { <<enumeration>> stagiaire formateur admin chefpole gestionnaire }
+    class SessionType { <<enumeration>> présentiel online langues }
+    class CoursResourceType { <<enumeration>> cours tp announcement }
+    User --> Role
+    Session --> SessionType
+    CoursFile --> CoursResourceType
+      </div>
+    </section>
+
+    <section>
+      <h2>Réclamation de note</h2>
+      <div class="mermaid">
+classDiagram
+    class Demande { +gradeReclamation }
+    class GradeReclamationMeta { +gradeId +moduleCode +target }
+    class GradeReclamationSnapshot { +cc1 +cc2 +cc3 +efm }
+    Demande *-- GradeReclamationMeta
+    GradeReclamationMeta *-- GradeReclamationSnapshot
+      </div>
+    </section>
+
+    <section>
+      <h2>Services applicatifs</h2>
+      <div class="mermaid">
+classDiagram
+    direction LR
+    class AuthService { +login() +logout() }
+    class FirestoreRepository { +getCollection() }
+    class ClassResourcesService { +addClassResource() }
+    class PresenceSessionService { +getStagiairesForSession() }
+    class GradesService { +importExcel() +publishGrades() }
+    class FaceRecognitionService { +recognizeFromCamera() }
+    AuthService ..> User
+    FirestoreRepository ..> Session
+    ClassResourcesService ..> CoursFile
+    PresenceSessionService ..> Presence
+    GradesService ..> ModuleGrade
+    FaceRecognitionService ..> Presence
+      </div>
+      <table style="margin-top:1rem">
+        <thead><tr><th>Service</th><th>Fichier</th></tr></thead>
+        <tbody>
+          <tr><td>AuthService</td><td>hooks/useAuth.ts</td></tr>
+          <tr><td>FirestoreRepository</td><td>hooks/useFirestore.ts</td></tr>
+          <tr><td>ClassResourcesService</td><td>lib/classResources.ts</td></tr>
+          <tr><td>PresenceSessionService</td><td>lib/presenceSessions.ts</td></tr>
+          <tr><td>GradesService</td><td>lib/grades.ts, excelGrades.ts</td></tr>
+          <tr><td>FaceRecognitionService</td><td>lib/faceRecognition.ts</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer>
+      CMC SmartCampus · Hackathon OFPPT
+    </footer>
+  </div>
+  <script>mermaid.initialize({ startOnLoad: true, theme: 'neutral', securityLevel: 'loose' });</script>
+</body>
+</html>

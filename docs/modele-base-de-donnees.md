@@ -152,4 +152,4 @@ Pôle (1) ──< (N) Filière (1) ──< (N) Groupe (1) ──< (N) Stagiaire 
 
 ---
 
-[Voir architecture du projet →](./architecture-projet.md)
+[Voir architecture du projet →](./architecture-projet.md) · [Diagramme de classes →](./diagramme-classes.md)
