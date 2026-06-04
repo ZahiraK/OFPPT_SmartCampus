@@ -29,6 +29,48 @@ function resolveDemoRole(
   return null;
 }
 
+type DemoLoginResult = {
+  user: ReturnType<typeof buildDemoUser> | ReturnType<typeof buildStagiaireUser>;
+  role: Role;
+  roleAdjusted: boolean;
+};
+
+function attemptDemoLogin(
+  email: string,
+  password: string,
+  selectedRole: Role,
+  establishmentId: EstablishmentId
+): DemoLoginResult | null {
+  const stagiaire = findStagiaireLogin(email, password);
+  if (stagiaire) {
+    return {
+      user: buildStagiaireUser(stagiaire, establishmentId),
+      role: 'stagiaire',
+      roleAdjusted: selectedRole !== 'stagiaire',
+    };
+  }
+
+  const creds = getDemoCredentials(establishmentId);
+  const demo = creds[selectedRole as keyof typeof creds];
+  const e = email.trim().toLowerCase();
+  const p = password.trim();
+  if (demo && demo.email.toLowerCase() === e && demo.password === p) {
+    return {
+      user: buildDemoUser(selectedRole, establishmentId),
+      role: selectedRole,
+      roleAdjusted: false,
+    };
+  }
+
+  const matched = resolveDemoRole(email, password, establishmentId);
+  if (!matched) return null;
+  return {
+    user: buildDemoUser(matched, establishmentId),
+    role: matched,
+    roleAdjusted: matched !== selectedRole,
+  };
+}
+
 export function useAuth() {
   const { user, loading, setUser, setLoading, logout: storeLogout } = useAuthStore();
   const establishmentId = useEstablishmentStore((s) => s.establishmentId);
@@ -79,23 +121,17 @@ export function useAuth() {
     async (email: string, password: string, role: Role) => {
       const est: EstablishmentId = establishmentId ?? 'cmc';
 
+      const demoLogin = attemptDemoLogin(email, password, role, est);
       if (isDemoMode) {
-        const stagiaire = findStagiaireLogin(email, password);
-        if (stagiaire) {
-          setUser(buildStagiaireUser(stagiaire, est));
-          return { success: true, role: 'stagiaire', roleAdjusted: role !== 'stagiaire' };
-        }
-        const creds = getDemoCredentials(est);
-        const demo = creds[role as keyof typeof creds];
-        if (demo && email === demo.email && password === demo.password) {
-          setUser(buildDemoUser(role, est));
-          return { success: true, role, roleAdjusted: false };
-        }
-        const matched = resolveDemoRole(email, password, est);
-        if (!matched) return { success: false, error: 'Identifiants incorrects' };
-        setUser(buildDemoUser(matched, est));
-        return { success: true, role: matched, roleAdjusted: matched !== role };
+        if (!demoLogin) return { success: false, error: 'Identifiants incorrects' };
+        setUser(demoLogin.user);
+        return {
+          success: true,
+          role: demoLogin.role,
+          roleAdjusted: demoLogin.roleAdjusted,
+        };
       }
+
       try {
         const cred = await signInWithEmailAndPassword(auth, email, password);
         const profile = await resolveFirestoreUser(cred.user.uid, cred.user.email, role);
@@ -106,9 +142,18 @@ export function useAuth() {
           roleAdjusted: profile.role !== role,
         };
       } catch {
+        if (demoLogin) {
+          setUser(demoLogin.user);
+          return {
+            success: true,
+            role: demoLogin.role,
+            roleAdjusted: demoLogin.roleAdjusted,
+          };
+        }
         return {
           success: false,
-          error: 'Échec de connexion — vérifiez email/mot de passe dans Firebase Auth',
+          error:
+            'Identifiants incorrects. Compte démo CMC : chef.digital@cmc.ma / demo123 (ou créez le compte dans Firebase Auth).',
         };
       }
     },

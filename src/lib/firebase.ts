@@ -13,8 +13,15 @@ const firebaseConfig = {
   measurementId: 'G-TTVYNDN9V4',
 };
 
-/** false = Auth + Firestore + Storage réels (projet cmc-campus-da654) */
-export const isDemoMode = import.meta.env.VITE_DEMO_MODE === 'true';
+/**
+ * Mode démo : connexion locale sans Firebase Auth (demo123, etc.).
+ * - VITE_DEMO_MODE=true  → toujours démo
+ * - VITE_DEMO_MODE=false → toujours Firebase
+ * - non défini en dev    → démo par défaut (npm run dev)
+ */
+export const isDemoMode =
+  import.meta.env.VITE_DEMO_MODE === 'true' ||
+  (import.meta.env.DEV && import.meta.env.VITE_DEMO_MODE !== 'false');
 
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
