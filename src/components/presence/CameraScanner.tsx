@@ -70,7 +70,7 @@ function BboxOverlay({
 
 export function CameraScanner({ students, enabled, onMatch, className }: CameraScannerProps) {
   const { videoRef, setVideoRef, ready, error, errorMessage, onLoadedMetadata } = useWebcam(enabled);
-  const { overlays, lastMatch, scanning, lowConfidence, status } = useFaceScan(
+  const { overlays, lastMatch, scanning, lowConfidence, status, spoofAlert } = useFaceScan(
     videoRef,
     students,
     enabled && ready,
@@ -131,6 +131,15 @@ export function CameraScanner({ students, enabled, onMatch, className }: CameraS
         </p>
       )}
 
+      {spoofAlert && (
+        <p
+          className="mt-2 text-sm font-medium text-orange-800 bg-orange-50 border border-orange-200 p-3 rounded-lg"
+          role="alert"
+        >
+          {spoofAlert}
+        </p>
+      )}
+
       {error && (
         <div className="mt-2 flex gap-2 text-sm text-danger bg-danger/10 p-3 rounded-lg">
           <CameraOff size={18} />
@@ -138,7 +147,7 @@ export function CameraScanner({ students, enabled, onMatch, className }: CameraS
         </div>
       )}
 
-      {lastMatch && (
+      {lastMatch && !spoofAlert && (
         <div className="mt-2 flex items-center gap-2 text-sm text-success font-medium">
           <Camera size={16} />
           Reconnu : {lastMatch.name} ({Math.round(lastMatch.confidence * 100)}%)

@@ -1,5 +1,5 @@
 import { isDemoMode } from '@/lib/firebase';
-import { AUTO_MARK_THRESHOLD, matchEmbeddingToStudents, normalizeEmbedding } from '@/lib/faceMatch';
+import { MATCH_THRESHOLD, matchEmbeddingToStudents, normalizeEmbedding } from '@/lib/faceMatch';
 import type { Student, FaceMatchResult } from '@/types/attendance';
 import { getDemoRecognizeResult } from '@/lib/demoFaceData';
 
@@ -9,6 +9,16 @@ export interface RecognizeFace {
   bbox: [number, number, number, number];
   embedding: number[];
   detScore?: number;
+  antispoofScore?: number;
+  livenessPassed?: boolean;
+}
+
+export interface RejectedFace {
+  status?: string;
+  bbox?: [number, number, number, number];
+  reason: string;
+  message?: string;
+  step?: string;
 }
 
 export function captureFrameFromVideo(video: HTMLVideoElement, quality = 0.85): string | null {
@@ -66,11 +76,18 @@ export async function extractEmbedding(imageBase64: string): Promise<{
   };
 }
 
+export interface SpoofAlert {
+  reason: string;
+  message: string;
+}
+
 export interface LiveFrameAnalysis {
   match: FaceMatchResult | null;
   /** Chaque visage reconnu avec confiance suffisante */
   matches: FaceMatchResult[];
   overlays: import('@/types/attendance').FaceDetectionOverlay[];
+  /** Présent si le backend a rejeté une photo / écran */
+  spoof?: SpoofAlert;
 }
 
 /** Embedding 512-dim depuis photo Cloudinary / Firestore (photoURL) */
@@ -92,7 +109,8 @@ export async function extractEmbeddingFromPhotoUrl(photoURL: string): Promise<nu
 export async function analyzeLiveFrame(
   imageBase64: string,
   students: Student[],
-  threshold = 0.5,
+  /** Seuil de reconnaissance (0.5 = standard ; 0.62 trop strict si embeddings récents) */
+  threshold = MATCH_THRESHOLD,
   /** Libellé pendant l’inscription (visage → compte choisi) */
   previewLabel?: string
 ): Promise<LiveFrameAnalysis> {
@@ -107,11 +125,40 @@ export async function analyzeLiveFrame(
     return { match, matches: match ? [match] : [], overlays };
   }
 
-  const data = await postJson<{ faces: RecognizeFace[] }>('/api/face/recognize', {
-    image: imageBase64,
-  });
+  const data = await postJson<{
+    status?: string;
+    reason?: string;
+    message?: string;
+    faces?: RecognizeFace[];
+    rejected?: RejectedFace[];
+  }>('/api/face/recognize', { image: imageBase64 });
+
+  if (data.status === 'spoof') {
+    const reason = data.reason ?? 'photo détectée';
+    const message = data.message ?? 'Visage non réel — présentez votre vrai visage';
+    const bbox = data.rejected?.[0]?.bbox as [number, number, number, number] | undefined;
+    return {
+      match: null,
+      matches: [],
+      spoof: { reason, message },
+      overlays: bbox
+        ? [{ bbox, label: message, variant: 'spoof' as const }]
+        : [{ bbox: [0, 0, 0, 0], label: message, variant: 'spoof' as const }],
+    };
+  }
+
   const faces = data.faces ?? [];
-  if (!faces.length) return { match: null, matches: [], overlays: [] };
+  const rejected = data.rejected ?? [];
+
+  const spoofOverlays = rejected.map((r) => ({
+    bbox: (r.bbox ?? [0, 0, 0, 0]) as [number, number, number, number],
+    label: r.message ?? r.reason ?? 'Photo détectée',
+    variant: 'spoof' as const,
+  }));
+
+  if (!faces.length) {
+    return { match: null, matches: [], overlays: spoofOverlays };
+  }
 
   const enrolled = students.filter((s) => s.embedding?.length);
   const matches: FaceMatchResult[] = [];
@@ -122,7 +169,7 @@ export async function analyzeLiveFrame(
       ? matchEmbeddingToStudents(
           normalizeEmbedding(face.embedding),
           enrolled,
-          AUTO_MARK_THRESHOLD
+          threshold
         )
       : null;
     if (m) {
@@ -134,10 +181,11 @@ export async function analyzeLiveFrame(
       bbox: face.bbox,
       label: m?.name ?? previewLabel,
       confidence: m?.confidence ?? face.detScore,
+      variant: m ? 'ok' : 'warn',
     };
   });
 
-  return { match: best, matches, overlays };
+  return { match: best, matches, overlays: [...overlays, ...spoofOverlays] };
 }
 
 export async function recognizeLiveFrame(
@@ -149,11 +197,29 @@ export async function recognizeLiveFrame(
   return match;
 }
 
-export async function checkFaceApiHealth(): Promise<boolean> {
+export interface FaceApiHealth {
+  ok: boolean;
+  engine?: string;
+  liveness?: boolean;
+  antispoof?: boolean;
+}
+
+export async function checkFaceApiHealth(): Promise<FaceApiHealth> {
   try {
-    const res = await fetch(`${API_BASE}/health`, { signal: AbortSignal.timeout(2000) });
-    return res.ok;
+    const res = await fetch(`${API_BASE}/health`, { signal: AbortSignal.timeout(2500) });
+    if (!res.ok) return { ok: false };
+    const data = (await res.json()) as {
+      engine?: string;
+      liveness?: boolean;
+      antispoof?: boolean;
+    };
+    return {
+      ok: true,
+      engine: data.engine,
+      liveness: Boolean(data.liveness),
+      antispoof: Boolean(data.antispoof),
+    };
   } catch {
-    return false;
+    return { ok: false };
   }
 }

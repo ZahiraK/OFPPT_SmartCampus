@@ -24,8 +24,11 @@ export function LiveCameraScanner({ students, onMatch }: LiveCameraScannerProps)
       setApiOk(true);
       return;
     }
-    checkFaceApiHealth().then(setApiOk);
-    const id = window.setInterval(() => checkFaceApiHealth().then(setApiOk), 8000);
+    checkFaceApiHealth().then((h) => setApiOk(h.ok));
+    const id = window.setInterval(
+      () => checkFaceApiHealth().then((h) => setApiOk(h.ok)),
+      8000
+    );
     return () => clearInterval(id);
   }, []);
 

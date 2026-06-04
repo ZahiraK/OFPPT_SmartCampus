@@ -145,7 +145,7 @@ export async function scanLiveVideoFrame(
   }
 
   const det = await faceapi
-    .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.28 }))
+    .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.32 }))
     .withFaceLandmarks()
     .withFaceDescriptor();
 
@@ -160,9 +160,8 @@ export async function scanLiveVideoFrame(
     bbox,
     detScore,
     texturePatch: patch,
-    livenessSample: sampleFromLandmarks(det.landmarks, det.descriptor, video, bbox, prevTexturePatch),
+    livenessSample: sampleFromLandmarks(det.landmarks, det.descriptor, motion),
   };
-  frame.livenessSample.textureMotion = motion;
 
   return { match: null, frame, overlays: [] };
 }
