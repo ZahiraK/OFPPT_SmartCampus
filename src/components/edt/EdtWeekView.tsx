@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Printer, FileSpreadsheet } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { getWeekRange } from '@/lib/utils';
 import { exportEdtToExcel } from '@/lib/edtExport';
 import {
+  buildEdtMeta,
   EDT_COLUMNS,
   EDT_DAYS,
   EDT_ROW_LABELS,
@@ -144,6 +145,8 @@ function EdtDataRow({
 export interface EdtWeekViewProps {
   blocks: EdtBlock[];
   meta: EdtMeta;
+  /** Blocs de la classe entière pour la masse horaire (ex. formateur : grille filtrée, masse = classe) */
+  masseBlocks?: EdtBlock[];
   title?: string;
   showWeekNav?: boolean;
   showExport?: boolean;
@@ -162,6 +165,7 @@ export interface EdtWeekViewProps {
 export function EdtWeekView({
   blocks,
   meta,
+  masseBlocks,
   title,
   showWeekNav = true,
   showExport = true,
@@ -193,9 +197,23 @@ export function EdtWeekView({
   const periodLabel = formatEdtWeekPeriod(start);
   const hasBlocks = blocks.length > 0;
 
+  const displayMeta = useMemo(() => {
+    const source = masseBlocks ?? blocks;
+    if (source.length === 0) return meta;
+    return buildEdtMeta(source, {
+      groupe: meta.groupe,
+      annee: meta.annee,
+      institution: meta.institution,
+      title: meta.title,
+      anneeFormation: meta.anneeFormation,
+      niveau: meta.niveau,
+      modeFormation: meta.modeFormation,
+    });
+  }, [masseBlocks, blocks, meta]);
+
   const handleExport = () => {
     try {
-      exportEdtToExcel(blocks, meta, periodLabel);
+      exportEdtToExcel(blocks, displayMeta, periodLabel);
       toast.success('Fichier Excel téléchargé');
     } catch {
       toast.error("Erreur lors de l'export Excel");
@@ -257,7 +275,7 @@ export function EdtWeekView({
         <div className="border-b border-neutral-200 bg-primary-50 px-4 py-3 text-center">
           <p className="text-left text-xs font-bold text-primary-700 float-left">{meta.institution}</p>
           <p className="text-right text-xs text-neutral-600 float-right">
-            MASSE HORAIRE/SEMAINE : <strong className="text-neutral-800">{meta.masseHoraire}</strong>
+            MASSE HORAIRE/SEMAINE : <strong className="text-neutral-800">{displayMeta.masseHoraire}</strong>
           </p>
           <div className="clear-both" />
           <h2 className="text-sm font-bold uppercase tracking-wide mt-2 text-neutral-800">

@@ -19,17 +19,15 @@ export type EdtImportHeaderKey = (typeof EDT_IMPORT_HEADERS)[number];
 
 /** Lignes d'exemple (routage : filière → groupe → formateur dans l'app) */
 export const EDT_TEMPLATE_EXAMPLE_ROWS: string[][] = [
-  ['DEV', 'DEVWFS202', 'MARDI', 'S1', 'Développer en front-end', 'Karim Bennani', 'karim.bennani@cmc.ma', 'SM4', 'présentiel'],
-  ['DEV', 'DEVWFS202', 'MARDI', 'S2', 'Développer en front-end', 'Karim Bennani', 'karim.bennani@cmc.ma', 'SM4', 'présentiel'],
   [
     'DEV',
     'DEVWFS202',
-    'JEUDI',
+    'MARDI',
     'S1-S2',
-    'PIE 2 Formation qualifiante',
-    'Driss Ech-Chouyakh',
-    'driss.ech-chouyakh@cmc.ma',
-    'salle de cours 2',
+    'Développer en front-end',
+    'Karim Bennani',
+    'karim.bennani@cmc.ma',
+    'SM4',
     'présentiel',
   ],
   ['DEV', 'DEVWFS203', 'MERCREDI', 'S3', 'Développement back-end', 'Karim Bennani', 'karim.bennani@cmc.ma', 'Salle B', 'présentiel'],

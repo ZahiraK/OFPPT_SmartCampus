@@ -14,20 +14,30 @@ import {
   resolveFormateurId,
 } from './edtCatalog';
 import {
-  DEFAULT_EDT_META,
+  EDT_IMPORT_HEADERS,
+  EDT_TEMPLATE_EXAMPLE_ROWS,
+  parseEdtMatrix,
+} from './edtImportParse';
+import {
+  buildEdtMeta,
+  computeMasseHoursFromBlocks,
+  computeMasseHoraireFromBlocks,
+  normalizeEdtBlocks,
+  EDT_SESSION_HOURS,
   type EdtBlock,
   type EdtMeta,
+  EDT_COLUMNS,
   parseEdtCreneau,
   parseEdtDay,
   slotStartHour,
 } from './edtTimetable';
+import { DEMO_GROUPE_ID, DEMO_MODULE } from './constants';
 import {
   loadStoredEdtSchedules,
   loadStoredEdtSessions,
   saveStoredEdtSchedules,
   saveStoredEdtSessions,
 } from './edtStorage';
-import { DEMO_MODULE } from './constants';
 import { getAssignmentsForFormateur } from './chefPoleAssignments';
 import { notifyEdtPublished } from './notificationStore';
 import { formatEdtWeekPeriod } from './edtTimetable';
@@ -85,6 +95,17 @@ export function weekStartIso(d: Date): string {
 export function parseWeekInput(value: string): string {
   if (!value) return weekStartIso(new Date());
   return weekStartIso(new Date(`${value}T12:00:00`));
+}
+
+/** Blocs normalisés + masse recalculée (2h30 par créneau S) */
+export function normalizeScheduleRecord(schedule: EdtScheduleRecord): EdtScheduleRecord {
+  const blocks = normalizeEdtBlocks(schedule.blocks as EdtBlock[]);
+  const masseHoraire = computeMasseHoraireFromBlocks(blocks);
+  return {
+    ...schedule,
+    blocks,
+    meta: { ...schedule.meta, masseHoraire },
+  };
 }
 
 function blocksOverlap(a: EdtBlock, b: EdtBlock): boolean {
@@ -163,33 +184,41 @@ function csvRowToBlock(row: EdtCsvRow, index: number): EdtBlock {
   };
 }
 
-function blockToSession(
+/** Une séance dashboard par créneau S1–S4 (2 h 30 chacun) */
+function blockToSessions(
   block: EdtBlock,
   weekStart: string,
   groupeId: string,
   groupeCode: string,
   sessionType: SessionType = 'présentiel'
-): Session {
+): Session[] {
   const monday = new Date(weekStart + 'T00:00:00');
-  const date = new Date(monday);
-  date.setDate(date.getDate() + block.day);
-  const { h, m } = slotStartHour(block.startCol);
-  date.setHours(h, m, 0, 0);
+  const sessions: Session[] = [];
 
-  return {
-    id: `sess-edt-${block.id}`,
-    moduleId: DEMO_MODULE.id,
-    moduleName: block.module,
-    formateurId: block.formateurId ?? 'form-unknown',
-    formateurName: block.formateur,
-    groupeId,
-    groupeName: groupeCode,
-    salle: block.salle,
-    dateTime: date,
-    duration: 2,
-    type: sessionType,
-    poleId: DIGITAL_POLE_ID,
-  };
+  for (let col = block.startCol; col <= block.endCol; col++) {
+    if (EDT_COLUMNS[col].type !== 'session') continue;
+    const date = new Date(monday);
+    date.setDate(date.getDate() + block.day);
+    const { h, m } = slotStartHour(col);
+    date.setHours(h, m, 0, 0);
+
+    sessions.push({
+      id: `sess-edt-${block.id}-c${col}`,
+      moduleId: DEMO_MODULE.id,
+      moduleName: block.module,
+      formateurId: block.formateurId ?? 'form-unknown',
+      formateurName: block.formateur,
+      groupeId,
+      groupeName: groupeCode,
+      salle: block.salle,
+      dateTime: date,
+      duration: EDT_SESSION_HOURS,
+      type: sessionType,
+      poleId: DIGITAL_POLE_ID,
+    });
+  }
+
+  return sessions;
 }
 
 /** Séances dashboard : uniquement les EDT publiés pour la semaine */
@@ -200,16 +229,21 @@ function rebuildPublishedSessionsForWeek(weekStart: string): void {
   );
   const kept = loadStoredEdtSessions().filter((s) => weekStartIso(s.dateTime) !== ws);
   const sessions: Session[] = [];
+  const seenSlot = new Set<string>();
   for (const schedule of published) {
-    for (const block of schedule.blocks) {
-      sessions.push(
-        blockToSession(
-          block as EdtBlock,
-          schedule.weekStart,
-          schedule.groupeId,
-          schedule.groupeCode
-        )
-      );
+    const blocks = normalizeEdtBlocks(schedule.blocks as EdtBlock[]);
+    for (const block of blocks) {
+      for (const sess of blockToSessions(
+        block,
+        schedule.weekStart,
+        schedule.groupeId,
+        schedule.groupeCode
+      )) {
+        const slotKey = `${sess.groupeId}-${new Date(sess.dateTime).toISOString()}`;
+        if (seenSlot.has(slotKey)) continue;
+        seenSlot.add(slotKey);
+        sessions.push(sess);
+      }
     }
   }
   saveStoredEdtSessions([...kept, ...sessions]);
@@ -268,7 +302,7 @@ export function importEdtFromCsvRows(
       meta: {
         groupe: groupe.code,
         annee: groupe.annee,
-        masseHoraire: `${blocks.length * 2}H`,
+        masseHoraire: '0H',
       },
       importedAt: new Date(),
       importedBy,
@@ -289,6 +323,10 @@ export function importEdtFromCsvRows(
     }
 
     if (schedule.blocks.length > 0) {
+      schedule.blocks = normalizeEdtBlocks(schedule.blocks as EdtBlock[]);
+      schedule.meta.masseHoraire = computeMasseHoraireFromBlocks(
+        schedule.blocks as EdtBlock[]
+      );
       newSchedules.push(schedule);
       importedGroupeIds.add(groupeId);
     }
@@ -369,11 +407,6 @@ export function publishEdtForWeek(
   return count;
 }
 
-export function getSchedulesForWeek(weekStart: string): EdtScheduleRecord[] {
-  const ws = parseWeekInput(weekStart);
-  return loadStoredEdtSchedules().filter((s) => s.weekStart === ws);
-}
-
 /** Repasse un EDT publié en brouillon (masqué stagiaires / formateurs) */
 export function unpublishEdtForWeek(
   weekStart: string,
@@ -430,6 +463,81 @@ export function clearEdtWeek(weekStart: string): number {
   return removed;
 }
 
+/** Normalise blocs (S1+S2 → S1–S2) et recalcule la masse horaire en localStorage */
+export function refreshStoredEdtSchedules(): void {
+  repairAllStaleDevwfs202InStorage();
+  const schedules = loadStoredEdtSchedules();
+  let changed = false;
+  const next = schedules.map((s) => {
+    const normalized = normalizeScheduleRecord(s);
+    const sameBlocks = JSON.stringify(normalized.blocks) === JSON.stringify(s.blocks);
+    const sameMasse = normalized.meta.masseHoraire === (s.meta.masseHoraire ?? '');
+    if (sameBlocks && sameMasse) return s;
+    changed = true;
+    return { ...normalized, updatedAt: new Date() };
+  });
+  if (!changed) return;
+  saveStoredEdtSchedules(next);
+  const weeks = new Set(next.map((s) => s.weekStart));
+  for (const ws of weeks) {
+    rebuildPublishedSessionsForWeek(ws);
+  }
+  window.dispatchEvent(new Event('cmc-edt-updated'));
+}
+
+/** Lignes modèle CSV pour DEVWFS202 uniquement (1× MARDI S1–S2 = 5 h) */
+export function devwfs202TemplateCsvRows(): EdtCsvRow[] {
+  const map = Object.fromEntries(EDT_IMPORT_HEADERS.map((key, i) => [key, i]));
+  const matrix: unknown[][] = [
+    [...EDT_IMPORT_HEADERS],
+    ...EDT_TEMPLATE_EXAMPLE_ROWS.filter((row) => row[1] === 'DEVWFS202'),
+  ];
+  return parseEdtMatrix(matrix, { headerRow: 0, map }).rows;
+}
+
+/** Ancien seed démo (MARDI S1 + S2 + JEUDI…) affichait 10H au lieu de 5H */
+export function isStaleDevwfs202Edt(blocks: EdtBlock[]): boolean {
+  const active = blocks.filter((b) => b.module?.trim());
+  const normalized = normalizeEdtBlocks(active);
+  const hours = computeMasseHoursFromBlocks(normalized);
+  if (hours < 9.5) return false;
+  if (new Set(normalized.map((b) => b.day)).size >= 2) return true;
+  if (active.length >= 3) return true;
+  return normalized.some((b) => b.module.toLowerCase().includes('pie'));
+}
+
+/** Réaligne DEVWFS202 sur le modèle courant si l’ancien EDT démo est encore en cache */
+export function repairDevwfs202EdtIfStale(weekStart: string): boolean {
+  const ws = parseWeekInput(weekStart);
+  const hit = loadStoredEdtSchedules().find(
+    (s) => s.groupeId === DEMO_GROUPE_ID && s.weekStart === ws
+  );
+  if (!hit || !isStaleDevwfs202Edt(hit.blocks as EdtBlock[])) return false;
+  const rows = devwfs202TemplateCsvRows();
+  if (rows.length === 0) return false;
+  importEdtFromCsvRows(rows, new Date(`${ws}T12:00:00`), 'demo-repair', {
+    merge: true,
+  });
+  publishEdtForWeek(ws, 'demo-repair', { silent: true, groupeId: DEMO_GROUPE_ID });
+  return true;
+}
+
+/** Répare le seed DEVWFS202 pour chaque semaine encore en cache (pas seule la semaine courante) */
+export function repairAllStaleDevwfs202InStorage(): boolean {
+  const weeks = [
+    ...new Set(
+      loadStoredEdtSchedules()
+        .filter((s) => s.groupeId === DEMO_GROUPE_ID)
+        .map((s) => s.weekStart)
+    ),
+  ];
+  let any = false;
+  for (const ws of weeks) {
+    if (repairDevwfs202EdtIfStale(ws)) any = true;
+  }
+  return any;
+}
+
 export function getScheduleForGroupe(
   groupeId: string,
   weekStart?: string,
@@ -439,7 +547,14 @@ export function getScheduleForGroupe(
   const hit = loadStoredEdtSchedules().find((s) => s.groupeId === groupeId && s.weekStart === ws);
   if (!hit) return undefined;
   if (!opts?.includeDrafts && !isEdtSchedulePublished(hit)) return undefined;
-  return hit;
+  return normalizeScheduleRecord(hit);
+}
+
+export function getSchedulesForWeek(weekStart: string): EdtScheduleRecord[] {
+  const ws = parseWeekInput(weekStart);
+  return loadStoredEdtSchedules()
+    .filter((s) => s.weekStart === ws)
+    .map(normalizeScheduleRecord);
 }
 
 export function getBlocksForGroupe(
@@ -447,8 +562,7 @@ export function getBlocksForGroupe(
   weekStart?: string
 ): EdtBlock[] {
   const schedule = getScheduleForGroupe(groupeId, weekStart);
-  if (schedule?.blocks.length) return schedule.blocks as EdtBlock[];
-  return [];
+  return (schedule?.blocks ?? []) as EdtBlock[];
 }
 
 function formateurMatchesBlock(
@@ -486,9 +600,10 @@ export function getFormateurEdtClassViews(
     if (!isEdtSchedulePublished(schedule)) continue;
     if (restrictToAssigned && !assignedIds.includes(schedule.groupeId)) continue;
 
-    const blocks = schedule.blocks.filter((b) =>
-      formateurMatchesBlock(b as EdtBlock, formateurId, nameKey)
-    ) as EdtBlock[];
+    const classBlocks = normalizeEdtBlocks(schedule.blocks as EdtBlock[]);
+    const blocks = classBlocks.filter((b) =>
+      formateurMatchesBlock(b, formateurId, nameKey)
+    );
     if (blocks.length === 0 || seen.has(schedule.groupeId)) continue;
     seen.add(schedule.groupeId);
 
@@ -496,7 +611,10 @@ export function getFormateurEdtClassViews(
       groupeId: schedule.groupeId,
       groupeCode: schedule.groupeCode,
       blocks,
-      meta: getEdtMetaForGroupe(schedule.groupeId, schedule.groupeCode, ws),
+      meta: buildEdtMeta(classBlocks, {
+        groupe: schedule.meta.groupe ?? schedule.groupeCode,
+        annee: schedule.meta.annee,
+      }),
     });
   }
 
@@ -515,15 +633,17 @@ export function getBlocksForFormateur(
 export function getEdtMetaForGroupe(
   groupeId: string,
   groupeCode: string,
-  weekStart?: string
+  weekStart?: string,
+  opts?: { includeDrafts?: boolean }
 ): EdtMeta {
-  const schedule = getScheduleForGroupe(groupeId, weekStart);
-  return {
-    ...DEFAULT_EDT_META,
-    groupe: schedule?.meta.groupe ?? groupeCode,
-    annee: schedule?.meta.annee ?? DEFAULT_EDT_META.annee,
-    masseHoraire: schedule?.meta.masseHoraire ?? DEFAULT_EDT_META.masseHoraire,
-  };
+  const schedule = getScheduleForGroupe(groupeId, weekStart, opts);
+  if (!schedule) {
+    return buildEdtMeta([], { groupe: groupeCode });
+  }
+  return buildEdtMeta(schedule.blocks as EdtBlock[], {
+    groupe: schedule.meta.groupe ?? groupeCode,
+    annee: schedule.meta.annee,
+  });
 }
 
 function applyEdtBlockPatch(
@@ -644,10 +764,11 @@ export function getOrCreateDraftScheduleForGroupe(
 }
 
 function persistScheduleAfterChefEdit(scheduleId: string, schedules: EdtScheduleRecord[]): void {
-  const updated = schedules.find((s) => s.id === scheduleId)!;
-  updated.meta.masseHoraire = `${updated.blocks.length * 2}H`;
-  updated.updatedAt = new Date();
+  const idx = schedules.findIndex((s) => s.id === scheduleId);
+  if (idx < 0) return;
+  schedules[idx] = { ...normalizeScheduleRecord(schedules[idx]), updatedAt: new Date() };
   saveStoredEdtSchedules(schedules);
+  const updated = schedules[idx];
   if (isEdtSchedulePublished(updated)) {
     rebuildPublishedSessionsForWeek(updated.weekStart);
   }

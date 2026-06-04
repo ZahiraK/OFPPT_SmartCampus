@@ -1,6 +1,7 @@
 import XLSX from 'xlsx-js-style';
 import { applyEdtGridSheetTheme } from './edtExcelStyles';
 import {
+  buildEdtMeta,
   DEFAULT_EDT_META,
   EDT_COLUMNS,
   EDT_DAYS,
@@ -41,21 +42,22 @@ export function exportEdtToExcel(
   meta: EdtMeta = DEFAULT_EDT_META,
   periodLabel: string
 ): void {
+  const exportMeta = buildEdtMeta(blocks, meta);
   const rows: (string | number)[][] = [];
 
-  rows.push([meta.institution, '', meta.title]);
+  rows.push([exportMeta.institution, '', exportMeta.title]);
   rows.push(['', '', `PÉRIODE : ${periodLabel}`]);
   rows.push([]);
   rows.push([
-    `Année de Formation : ${meta.anneeFormation}`,
+    `Année de Formation : ${exportMeta.anneeFormation}`,
     '',
-    `MASSE HORAIRE/SEMAINE : ${meta.masseHoraire}`,
+    `MASSE HORAIRE/SEMAINE : ${exportMeta.masseHoraire}`,
   ]);
-  rows.push([`Groupe : ${meta.groupe}`, '', `NIVEAU : ${meta.niveau || '—'}`]);
+  rows.push([`Groupe : ${exportMeta.groupe}`, '', `NIVEAU : ${exportMeta.niveau || '—'}`]);
   rows.push([
     '',
     '',
-    meta.annee === '2' ? '☑ 2ème Année' : '☑ 1ère Année',
+    exportMeta.annee === '2' ? '☑ 2ème Année' : '☑ 1ère Année',
   ]);
   rows.push([]);
 

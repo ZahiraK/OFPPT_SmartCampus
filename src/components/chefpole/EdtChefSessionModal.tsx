@@ -3,7 +3,14 @@ import { Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { EDT_DAYS, type EdtBlock, parseEdtCreneau } from '@/lib/edtTimetable';
+import {
+  creneauSessionHours,
+  EDT_DAYS,
+  EDT_SLOT_DURATION_LABEL,
+  formatDurationHours,
+  type EdtBlock,
+  parseEdtCreneau,
+} from '@/lib/edtTimetable';
 import {
   addChefEdtBlock,
   deleteChefEdtBlock,
@@ -176,10 +183,15 @@ export function EdtChefSessionModal({
               >
                 {CRENEAU_OPTIONS.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {c} ({formatDurationHours(creneauSessionHours(c))})
                   </option>
                 ))}
               </select>
+              <p className="text-[11px] text-neutral-500 mt-1">
+                Durée sélectionnée :{' '}
+                <strong>{formatDurationHours(creneauSessionHours(creneau))}</strong>
+                {' '}(un créneau = {EDT_SLOT_DURATION_LABEL} · S1–S2 = 2×{EDT_SLOT_DURATION_LABEL})
+              </p>
             </div>
           </div>
           {error && <p className="text-sm text-danger">{error}</p>}

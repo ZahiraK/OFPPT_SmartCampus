@@ -272,6 +272,18 @@ function parseGridSheet(
         endC += 1;
       }
 
+      // Même module de part et d'autre d'une pause → un seul créneau S1–S2 (5 h)
+      if (
+        endC + 2 < EDT_COLUMNS.length &&
+        EDT_COLUMNS[endC + 1]?.type === 'break' &&
+        EDT_COLUMNS[endC + 2]?.type === 'session' &&
+        modules[endC + 2] === module &&
+        formateurs[endC + 2] === formateurs[c] &&
+        salles[endC + 2] === salles[c]
+      ) {
+        endC += 2;
+      }
+
       const startSlot = SLOT_BY_EDT_COL_INDEX[c];
       const endSlot = SLOT_BY_EDT_COL_INDEX[endC];
       const formateurRaw = formateurs[c] || '';
