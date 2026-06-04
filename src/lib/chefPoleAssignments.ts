@@ -1,10 +1,13 @@
 import { MODULE_CATALOG } from './constants';
 import {
-  DEMO_FORMATEURS,
-  DIGITAL_FILIERES,
-  getGroupeById,
-  listDigitalGroupes,
-} from './edtCatalog';
+  getEdtPoleId,
+  getEdtGroupeById,
+  listEdtFilieres,
+  listEdtGroupes,
+} from './edtCatalogScope';
+import { OFPPT_DEMO_FORMATEURS } from './ofpptEdtCatalog';
+import { DEMO_FORMATEURS } from './edtCatalog';
+import { resolveEdtEstablishmentId } from './edtEstablishment';
 import {
   loadPoleAssignments,
   savePoleAssignments,
@@ -14,11 +17,14 @@ import {
 export type { PoleFormateurAssignment };
 
 export function listPoleFormateurs() {
-  return [...DEMO_FORMATEURS];
+  return resolveEdtEstablishmentId() === 'ofppt'
+    ? [...OFPPT_DEMO_FORMATEURS]
+    : [...DEMO_FORMATEURS];
 }
 
 export function listPoleAssignmentModules() {
-  return MODULE_CATALOG.filter((m) => m.poleId === 'pole-digital' || !m.poleId);
+  const poleId = getEdtPoleId();
+  return MODULE_CATALOG.filter((m) => m.poleId === poleId || !m.poleId);
 }
 
 export function getAssignments(): PoleFormateurAssignment[] {
@@ -69,12 +75,13 @@ export function removeAssignmentsForFormateur(formateurId: string): void {
 }
 
 export function getChefPoleAssignmentStats() {
-  const groupes = listDigitalGroupes();
+  const est = resolveEdtEstablishmentId();
+  const groupes = listEdtGroupes(est);
   const assignments = loadPoleAssignments();
   const assignedGroupeIds = new Set(assignments.map((a) => a.groupeId));
   const formateurIds = new Set(assignments.map((a) => a.formateurId));
 
-  const byFiliere = DIGITAL_FILIERES.map((f) => {
+  const byFiliere = listEdtFilieres(est).map((f) => {
     const classes = groupes.filter((g) => g.filiereCode === f.code);
     const assigned = classes.filter((g) => assignedGroupeIds.has(g.groupeId)).length;
     return { code: f.code, label: f.label, total: classes.length, assigned };
@@ -86,7 +93,7 @@ export function getChefPoleAssignmentStats() {
     assignedClassCount: assignedGroupeIds.size,
     unassignedClassCount: groupes.length - assignedGroupeIds.size,
     formateursWithClass: formateurIds.size,
-    formateursWithoutClass: DEMO_FORMATEURS.length - formateurIds.size,
+    formateursWithoutClass: listPoleFormateurs().length - formateurIds.size,
     byFiliere,
     assignments,
   };
@@ -95,6 +102,18 @@ export function getChefPoleAssignmentStats() {
 /** Démo : Karim → DEVWFS202 si aucune affectation enregistrée */
 export function ensureDefaultPoleAssignments(): void {
   if (loadPoleAssignments().length > 0) return;
+  const est = resolveEdtEstablishmentId();
+  if (est === 'ofppt') {
+    savePoleAssignments([
+      {
+        id: 'aff-ofppt-001-dev-1',
+        formateurId: 'form-ofppt-001',
+        groupeId: 'grp-ofppt-dev-1',
+        moduleIds: ['mod-m204', 'mod-m205'],
+      },
+    ]);
+    return;
+  }
   savePoleAssignments([
     {
       id: 'aff-form-001-grp-digital-1',
@@ -106,8 +125,8 @@ export function ensureDefaultPoleAssignments(): void {
 }
 
 export function assignmentSummaryLine(a: PoleFormateurAssignment): string {
-  const g = getGroupeById(a.groupeId);
-  const f = DEMO_FORMATEURS.find((x) => x.id === a.formateurId);
+  const g = getEdtGroupeById(a.groupeId);
+  const f = listPoleFormateurs().find((x) => x.id === a.formateurId);
   const modCount = a.moduleIds.length;
   return `${f?.name ?? '—'} → ${g?.name ?? g?.code ?? '—'} (${modCount} module${modCount !== 1 ? 's' : ''})`;
 }

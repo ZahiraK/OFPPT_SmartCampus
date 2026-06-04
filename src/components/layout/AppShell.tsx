@@ -5,7 +5,7 @@ import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { ScrollToTop } from '@/components/shared/ScrollToTop';
 import { useEstablishmentThemeSync } from '@/hooks/useEstablishmentId';
-import { useChefSundayEdtReminder } from '@/hooks/useChefSundayEdtReminder';
+import { useEdtSundayReminder } from '@/hooks/useEdtSundayReminder';
 import type { Role } from '@/types';
 import { useAuthStore } from '@/store/authStore';
 
@@ -18,7 +18,7 @@ export function AppShell({ role }: AppShellProps) {
   const user = useAuthStore((s) => s.user);
   useEstablishmentThemeSync();
 
-  useChefSundayEdtReminder(role === 'chefpole');
+  useEdtSundayReminder(role);
 
   useEffect(() => {
     refreshStoredEdtSchedules();

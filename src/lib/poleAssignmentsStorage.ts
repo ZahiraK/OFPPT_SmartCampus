@@ -1,3 +1,4 @@
+import { edtAssignmentsStorageKey } from './edtEstablishment';
 import { loadJson, saveJson } from './demoStorage';
 
 export type PoleFormateurAssignment = {
@@ -7,13 +8,20 @@ export type PoleFormateurAssignment = {
   moduleIds: string[];
 };
 
-const KEY = 'cmc-pole-formateur-assignments';
+const LEGACY_KEY = 'cmc-pole-formateur-assignments';
+
+function loadWithLegacy(): PoleFormateurAssignment[] {
+  const key = edtAssignmentsStorageKey();
+  const primary = loadJson<PoleFormateurAssignment>(key);
+  if (primary.length > 0 || key === LEGACY_KEY) return primary;
+  return loadJson<PoleFormateurAssignment>(LEGACY_KEY);
+}
 
 export function loadPoleAssignments(): PoleFormateurAssignment[] {
-  return loadJson<PoleFormateurAssignment>(KEY);
+  return loadWithLegacy();
 }
 
 export function savePoleAssignments(items: PoleFormateurAssignment[]): void {
-  saveJson(KEY, items);
+  saveJson(edtAssignmentsStorageKey(), items);
   window.dispatchEvent(new Event('cmc-pole-assignments-updated'));
 }

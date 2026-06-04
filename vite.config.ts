@@ -1,15 +1,27 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import { fileURLToPath } from 'url';
+
+const rootDir = fileURLToPath(new URL('.', import.meta.url));
+const faceApiEntry = path.join(
+  rootDir,
+  'node_modules/@vladmandic/face-api/dist/face-api.esm.js'
+);
 
 export default defineConfig({
   plugins: [react()],
   optimizeDeps: {
-    include: ['@vladmandic/face-api'],
+    include: [
+      '@vladmandic/face-api',
+      '@tensorflow/tfjs',
+      '@tensorflow/tfjs-backend-webgl',
+    ],
   },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.join(rootDir, 'src'),
+      '@vladmandic/face-api': faceApiEntry,
     },
   },
   server: {

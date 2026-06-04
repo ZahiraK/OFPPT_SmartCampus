@@ -78,7 +78,16 @@ export const TIME_SLOTS = Array.from({ length: 11 }, (_, i) => 8 + i);
 
 export const DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'] as const;
 
-export const DEMO_GROUPE_ID = 'grp-digital-1';
+/** Groupe démo stagiaire CMC (DEVWFS202) */
+export const DEMO_GROUPE_ID_CMC = 'grp-digital-1';
+/** Groupe démo stagiaire OFPPT */
+export const DEMO_GROUPE_ID_OFPPT = 'grp-ofppt-dev-1';
+/** @deprecated Préférer getDemoGroupeId(establishmentId) */
+export const DEMO_GROUPE_ID = DEMO_GROUPE_ID_CMC;
+
+export function getDemoGroupeId(establishmentId: EstablishmentId = 'cmc'): string {
+  return establishmentId === 'ofppt' ? DEMO_GROUPE_ID_OFPPT : DEMO_GROUPE_ID_CMC;
+}
 
 export const ACADEMIC_YEAR = '2025-2026';
 

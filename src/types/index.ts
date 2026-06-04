@@ -248,7 +248,7 @@ export type DigitalFiliereCode = 'ID' | 'DEV' | 'DD';
 
 /** Ligne du modèle CSV emploi du temps */
 export interface EdtCsvRow {
-  filiereCode: DigitalFiliereCode;
+  filiereCode: string;
   groupeCode: string;
   jour: string;
   creneau: string;
@@ -280,7 +280,7 @@ export type EdtScheduleStatus = 'draft' | 'published';
 export interface EdtScheduleRecord {
   id: string;
   poleId: string;
-  filiereCode: DigitalFiliereCode;
+  filiereCode: string;
   groupeId: string;
   groupeCode: string;
   weekStart: string;

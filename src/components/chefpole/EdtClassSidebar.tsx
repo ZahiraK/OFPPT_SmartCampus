@@ -1,11 +1,10 @@
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { DIGITAL_FILIERES } from '@/lib/edtCatalog';
-import type { DigitalGroupeDef } from '@/lib/edtCatalog';
-import type { DigitalFiliereCode } from '@/types';
+import { useEstablishmentId } from '@/hooks/useEstablishmentId';
+import { listEdtFilieres, type EdtGroupeDef } from '@/lib/edtCatalogScope';
 import { cn } from '@/lib/utils';
 
-export type FiliereFilter = 'all' | DigitalFiliereCode;
+export type FiliereFilter = 'all' | string;
 
 function filiereTabClasses(code: FiliereFilter, active: boolean): string {
   const base =
@@ -19,7 +18,9 @@ function filiereTabClasses(code: FiliereFilter, active: boolean): string {
   if (code === 'all') return cn(base, 'bg-primary-400 text-white border-primary-400 shadow-sm');
   if (code === 'ID') return cn(base, 'bg-violet-500 text-white border-violet-500 shadow-sm');
   if (code === 'DEV') return cn(base, 'bg-primary-400 text-white border-primary-400 shadow-sm');
-  return cn(base, 'bg-amber-500 text-white border-amber-500 shadow-sm');
+  if (code === 'GES') return cn(base, 'bg-emerald-600 text-white border-emerald-600 shadow-sm');
+  if (code === 'COM') return cn(base, 'bg-amber-500 text-white border-amber-500 shadow-sm');
+  return cn(base, 'bg-primary-500 text-white border-primary-500 shadow-sm');
 }
 
 function statusDot(published: boolean, hasEdt: boolean) {
@@ -31,8 +32,8 @@ function statusDot(published: boolean, hasEdt: boolean) {
 interface EdtClassSidebarProps {
   filiereFilter: FiliereFilter;
   onFiliereFilter: (code: FiliereFilter) => void;
-  allGroupes: DigitalGroupeDef[];
-  filteredGroupes: DigitalGroupeDef[];
+  allGroupes: EdtGroupeDef[];
+  filteredGroupes: EdtGroupeDef[];
   previewGroupeId: string | null;
   onSelectGroupe: (groupeId: string) => void;
   publishedGroupeIds: Set<string>;
@@ -61,6 +62,8 @@ export function EdtClassSidebar({
   missingCount,
   onAddClasse,
 }: EdtClassSidebarProps) {
+  const establishmentId = useEstablishmentId();
+  const filieres = listEdtFilieres(establishmentId);
   const tabCounts = (code: FiliereFilter) => {
     const list =
       code === 'all' ? allGroupes : allGroupes.filter((g) => g.filiereCode === code);
@@ -90,7 +93,7 @@ export function EdtClassSidebar({
         </p>
 
         <div className="flex flex-wrap gap-1.5 mt-3">
-          {(['all', ...DIGITAL_FILIERES.map((f) => f.code)] as const).map((code) => {
+          {(['all', ...filieres.map((f) => f.code)] as FiliereFilter[]).map((code) => {
             const { pub, total } = tabCounts(code);
             return (
               <button

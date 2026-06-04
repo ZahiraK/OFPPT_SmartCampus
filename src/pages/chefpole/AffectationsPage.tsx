@@ -4,11 +4,12 @@ import { UserCog, Save, Check } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { useEstablishmentId } from '@/hooks/useEstablishmentId';
 import {
-  DIGITAL_FILIERES,
-  DIGITAL_POLE_LABEL,
-  filieresWithGroupes,
-} from '@/lib/edtCatalog';
+  filieresWithEdtGroupes,
+  getEdtPoleLabel,
+  listEdtFilieres,
+} from '@/lib/edtCatalogScope';
 import {
   ensureDefaultPoleAssignments,
   getAssignmentForGroupe,
@@ -24,9 +25,17 @@ const FILIERE_BADGE: Record<string, string> = {
   DEV: 'bg-primary-100 text-primary-700',
   ID: 'bg-violet-100 text-violet-700',
   DD: 'bg-amber-100 text-amber-800',
+  GES: 'bg-emerald-100 text-emerald-800',
+  COM: 'bg-amber-100 text-amber-800',
 };
 
-export function AffectationsPage() {
+export interface AffectationsPageProps {
+  dashboardPath?: string;
+}
+
+export function AffectationsPage({ dashboardPath: _dashboardPath = '/chefpole/dashboard' }: AffectationsPageProps) {
+  const establishmentId = useEstablishmentId();
+  const filieres = listEdtFilieres(establishmentId);
   const formateurs = listPoleFormateurs();
   const modules = listPoleAssignmentModules();
   const [selectedFormateurId, setSelectedFormateurId] = useState(formateurs[0]?.id ?? '');
@@ -48,7 +57,7 @@ export function AffectationsPage() {
 
   const filiereSections = useMemo(() => {
     void tick;
-    return filieresWithGroupes();
+    return filieresWithEdtGroupes(establishmentId);
   }, [tick]);
 
   useEffect(() => {
@@ -126,7 +135,7 @@ export function AffectationsPage() {
           Affectations formateurs
         </h1>
         <p className="text-sm text-neutral-500 mt-1">
-          {DIGITAL_POLE_LABEL} — classes et modules visibles côté formateur
+          {getEdtPoleLabel(establishmentId)} — classes et modules visibles côté formateur
         </p>
       </div>
 
@@ -176,7 +185,7 @@ export function AffectationsPage() {
             </div>
           )}
 
-          {DIGITAL_FILIERES.map((filiere) => {
+          {filieres.map((filiere) => {
             const section = filiereSections.find((s) => s.filiere.code === filiere.code);
             if (!section?.groupes.length) return null;
             return (

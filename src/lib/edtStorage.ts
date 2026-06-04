@@ -1,11 +1,23 @@
 import type { EdtScheduleRecord, Session } from '@/types';
+import { edtSchedulesStorageKey, edtSessionsStorageKey } from './edtEstablishment';
 import { loadJson, saveJson, reviveDates } from './demoStorage';
 
-const SCHEDULES_KEY = 'cmc-edt-schedules';
-const SESSIONS_KEY = 'cmc-edt-sessions';
+const LEGACY_SCHEDULES_KEY = 'cmc-edt-schedules';
+const LEGACY_SESSIONS_KEY = 'cmc-edt-sessions';
+
+function loadWithLegacy<T extends object>(
+  primaryKey: string,
+  legacyKey: string,
+  dateFields: string[]
+): T[] {
+  const primary = reviveDates(loadJson<T>(primaryKey), dateFields) as T[];
+  if (primary.length > 0 || primaryKey === legacyKey) return primary;
+  return reviveDates(loadJson<T>(legacyKey), dateFields) as T[];
+}
 
 export function loadStoredEdtSchedules(): EdtScheduleRecord[] {
-  return reviveDates(loadJson<EdtScheduleRecord>(SCHEDULES_KEY), [
+  const key = edtSchedulesStorageKey();
+  return loadWithLegacy<EdtScheduleRecord>(key, LEGACY_SCHEDULES_KEY, [
     'importedAt',
     'updatedAt',
     'publishedAt',
@@ -13,15 +25,16 @@ export function loadStoredEdtSchedules(): EdtScheduleRecord[] {
 }
 
 export function saveStoredEdtSchedules(items: EdtScheduleRecord[]): void {
-  saveJson(SCHEDULES_KEY, items);
+  saveJson(edtSchedulesStorageKey(), items);
   window.dispatchEvent(new Event('cmc-edt-updated'));
 }
 
 export function loadStoredEdtSessions(): Session[] {
-  return reviveDates(loadJson<Session>(SESSIONS_KEY), ['dateTime']);
+  const key = edtSessionsStorageKey();
+  return loadWithLegacy<Session>(key, LEGACY_SESSIONS_KEY, ['dateTime']);
 }
 
 export function saveStoredEdtSessions(items: Session[]): void {
-  saveJson(SESSIONS_KEY, items);
+  saveJson(edtSessionsStorageKey(), items);
   window.dispatchEvent(new Event('cmc-edt-updated'));
 }

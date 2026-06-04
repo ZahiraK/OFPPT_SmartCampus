@@ -1,5 +1,10 @@
-import type { DigitalFiliereCode, EdtCsvRow } from '@/types';
-import { getFiliereByCode, getGroupeByCode, listDigitalGroupes, resolveFormateurId } from './edtCatalog';
+import type { EdtCsvRow } from '@/types';
+import {
+  getEdtFiliereByCode,
+  getEdtGroupeByCode,
+  listEdtGroupes,
+  resolveEdtFormateurId,
+} from './edtCatalogScope';
 import { parseEdtDay, parseEdtCreneau } from './edtTimetable';
 
 /** Colonnes feuille « Saisie » — une ligne = une séance */
@@ -35,13 +40,24 @@ export const EDT_TEMPLATE_EXAMPLE_ROWS: string[][] = [
   ['ID', 'IDG102', 'MARDI', 'S1', 'PAO avancée', 'Fatima Zahra', 'fatima.zahra@cmc.ma', 'Lab B', 'présentiel'],
   ['DD', 'DDG201', 'VENDREDI', 'S1', 'Design UI/UX', 'Ahmed Tazi', 'ahmed.tazi@cmc.ma', 'Studio 1', 'présentiel'],
   ['DD', 'DDG202', 'JEUDI', 'S2', 'Prototypage interface', 'Ahmed Tazi', 'ahmed.tazi@cmc.ma', 'Studio 2', 'présentiel'],
+  [
+    'DEV',
+    'DEVWFS201',
+    'MARDI',
+    'S1-S2',
+    'Développer en front-end',
+    'Ahmed Tazi',
+    'ahmed.tazi@ofppt.ma',
+    'Salle A',
+    'présentiel',
+  ],
 ];
 
 /** Lignes préremplies filière + groupe (à dupliquer ; ignorées à l'import si module vide) */
 export function buildEdtPlaceholderRows(): string[][] {
   const rows: string[][] = [];
   let lastFiliere = '';
-  for (const g of [...listDigitalGroupes()].sort((a, b) =>
+  for (const g of [...listEdtGroupes()].sort((a, b) =>
     a.filiereCode.localeCompare(b.filiereCode)
   )) {
     if (g.filiereCode !== lastFiliere) {
@@ -133,12 +149,12 @@ function parseOneRow(
     return {};
   }
 
-  const filiere = getFiliereByCode(filiereRaw);
+  const filiere = getEdtFiliereByCode(filiereRaw);
   if (!filiere) {
-    return { error: `${lineLabel} : filière « ${filiereRaw} » invalide (ID, DEV, DD).` };
+    return { error: `${lineLabel} : filière « ${filiereRaw} » invalide.` };
   }
 
-  const groupe = getGroupeByCode(groupeCode);
+  const groupe = getEdtGroupeByCode(groupeCode);
   if (!groupe) {
     return { error: `${lineLabel} : groupe « ${groupeCode} » inconnu (voir feuille Groupes).` };
   }
@@ -161,7 +177,7 @@ function parseOneRow(
   }
 
   const formateurKey = formateurEmail || formateur;
-  if (!resolveFormateurId(formateurKey)) {
+  if (!resolveEdtFormateurId(formateurKey)) {
     return {
       error: `${lineLabel} : formateur « ${formateur} » non reconnu (voir feuille Formateurs, colonne formateur_email).`,
     };
@@ -169,7 +185,7 @@ function parseOneRow(
 
   return {
     row: {
-      filiereCode: filiere.code as DigitalFiliereCode,
+      filiereCode: filiere.code,
       groupeCode: groupe.code,
       jour,
       creneau,

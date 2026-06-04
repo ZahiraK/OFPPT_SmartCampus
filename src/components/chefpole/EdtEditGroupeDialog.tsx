@@ -4,12 +4,13 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { useEstablishmentId } from '@/hooks/useEstablishmentId';
 import {
-  DIGITAL_FILIERES,
-  getGroupeById,
-  updateCustomDigitalGroupe,
-} from '@/lib/edtCatalog';
-import type { DigitalFiliereCode } from '@/types';
+  getEdtGroupeById,
+  listEdtFilieres,
+  updateCustomEdtGroupe,
+  type EdtFiliereCode,
+} from '@/lib/edtCatalogScope';
 
 interface EdtEditGroupeDialogProps {
   groupeId: string;
@@ -18,9 +19,13 @@ interface EdtEditGroupeDialogProps {
 }
 
 export function EdtEditGroupeDialog({ groupeId, onClose, onSaved }: EdtEditGroupeDialogProps) {
-  const def = getGroupeById(groupeId);
+  const establishmentId = useEstablishmentId();
+  const filieres = listEdtFilieres(establishmentId);
+  const def = getEdtGroupeById(groupeId, establishmentId);
   const [name, setName] = useState(def?.name ?? '');
-  const [filiereCode, setFiliereCode] = useState<DigitalFiliereCode>(def?.filiereCode ?? 'DEV');
+  const [filiereCode, setFiliereCode] = useState<EdtFiliereCode>(
+    (def?.filiereCode as EdtFiliereCode) ?? 'DEV'
+  );
   const [annee, setAnnee] = useState<'1' | '2'>(def?.annee ?? '1');
   const [saving, setSaving] = useState(false);
 
@@ -36,7 +41,7 @@ export function EdtEditGroupeDialog({ groupeId, onClose, onSaved }: EdtEditGroup
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    const result = updateCustomDigitalGroupe({ groupeId, name, filiereCode, annee });
+    const result = updateCustomEdtGroupe({ groupeId, name, filiereCode, annee }, establishmentId);
     setSaving(false);
     if (!result.ok) {
       toast.error(result.error);
@@ -77,8 +82,8 @@ export function EdtEditGroupeDialog({ groupeId, onClose, onSaved }: EdtEditGroup
             <label className="block text-sm font-medium text-neutral-700 mb-1">Filière</label>
             <Select
               value={filiereCode}
-              onChange={(v) => setFiliereCode(v as DigitalFiliereCode)}
-              options={DIGITAL_FILIERES.map((f) => ({
+              onChange={(v) => setFiliereCode(v as EdtFiliereCode)}
+              options={filieres.map((f) => ({
                 value: f.code,
                 label: `${f.code} — ${f.label}`,
               }))}

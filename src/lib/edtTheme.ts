@@ -1,4 +1,8 @@
-/** Couleurs alignées sur tailwind.config (primary / neutral) */
+import type { EstablishmentId } from '@/types';
+import { CMC_PALETTE, OFPPT_PALETTE } from './themeColors';
+import { resolveEdtEstablishmentId } from './edtEstablishment';
+
+/** Couleurs grille EDT — CMC (inchangé) */
 export const CMC_EDT_COLORS = {
   primary: '2BAABC',
   primary50: 'F0FBFC',
@@ -13,4 +17,45 @@ export const CMC_EDT_COLORS = {
   white: 'FFFFFF',
 } as const;
 
+/** Couleurs grille EDT — espace OFPPT (bleu logo + accent vert) */
+export const OFPPT_EDT_COLORS = {
+  primary: '1A4480',
+  primary50: 'EEF3F9',
+  primary100: 'DCE8F4',
+  primary200: 'B9CFE9',
+  primary500: '153666',
+  neutral50: 'F5F7FA',
+  neutral100: 'E8ECF0',
+  neutral200: 'D4DCE4',
+  neutral500: '6B7878',
+  neutral800: '2C2C2C',
+  white: 'FFFFFF',
+} as const;
+
+export type EdtColorPalette = {
+  primary: string;
+  primary50: string;
+  primary100: string;
+  primary200: string;
+  primary500: string;
+  neutral50: string;
+  neutral100: string;
+  neutral200: string;
+  neutral500: string;
+  neutral800: string;
+  white: string;
+};
+
+export function getEdtColors(establishmentId?: EstablishmentId): EdtColorPalette {
+  return resolveEdtEstablishmentId(establishmentId) === 'ofppt'
+    ? OFPPT_EDT_COLORS
+    : CMC_EDT_COLORS;
+}
+
+/** Classe Tailwind surlignage séance (primary-* suit déjà le thème établissement) */
 export const edtHighlightClass = 'bg-primary-100';
+
+export function getEdtChartPrimaryHex(establishmentId?: EstablishmentId): string {
+  const p = resolveEdtEstablishmentId(establishmentId) === 'ofppt' ? OFPPT_PALETTE : CMC_PALETTE;
+  return p[400];
+}

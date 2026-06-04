@@ -27,6 +27,8 @@ export type NavItem = {
   label: string;
   icon: ElementType;
   feature?: keyof EstablishmentFeatures;
+  /** Afficher uniquement pour cet établissement */
+  establishmentId?: EstablishmentId;
 };
 
 const ALL_NAV: Record<Role, NavItem[]> = {
@@ -44,6 +46,7 @@ const ALL_NAV: Record<Role, NavItem[]> = {
   ],
   formateur: [
     { to: '/formateur/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
+    { to: '/formateur/edt', label: t.nav.edt, icon: Calendar },
     { to: '/formateur/presence', label: t.nav.presenceSession, icon: ClipboardCheck },
     { to: '/formateur/notes', label: t.nav.notes, icon: GraduationCap },
     { to: '/formateur/reclamations', label: t.nav.reclamationsNotes, icon: MessageSquareWarning },
@@ -66,6 +69,18 @@ const ALL_NAV: Record<Role, NavItem[]> = {
   ],
   gestionnaire: [
     { to: '/gestionnaire/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
+    {
+      to: '/gestionnaire/edt',
+      label: t.nav.edtGestion,
+      icon: Calendar,
+      establishmentId: 'ofppt',
+    },
+    {
+      to: '/gestionnaire/affectations',
+      label: t.nav.affectations,
+      icon: UserCog,
+      establishmentId: 'ofppt',
+    },
     { to: '/gestionnaire/demandes', label: t.nav.demandesAttestation, icon: FileText },
     { to: '/gestionnaire/absences', label: 'Historique absences', icon: ClipboardCheck },
     { to: '/gestionnaire/justifications', label: 'Justificatifs absences', icon: UserX },
@@ -74,7 +89,10 @@ const ALL_NAV: Record<Role, NavItem[]> = {
 
 export function getNavForRole(role: Role, establishmentId: EstablishmentId): NavItem[] {
   const { features } = getEstablishment(establishmentId);
-  return ALL_NAV[role].filter((item) => !item.feature || features[item.feature]);
+  return ALL_NAV[role].filter((item) => {
+    if (item.establishmentId && item.establishmentId !== establishmentId) return false;
+    return !item.feature || features[item.feature];
+  });
 }
 
 export function useEstablishmentNav(role: Role, establishmentId: EstablishmentId) {

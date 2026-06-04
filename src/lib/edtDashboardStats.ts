@@ -1,4 +1,5 @@
-import { DIGITAL_FILIERES, listDigitalGroupes } from './edtCatalog';
+import { resolveEdtEstablishmentId } from './edtEstablishment';
+import { listEdtFilieres, listEdtGroupes } from './edtCatalogScope';
 import {
   getEdtWeekSummary,
   getSchedulesForWeek,
@@ -6,13 +7,14 @@ import {
   weekStartIso,
 } from './edtScheduleService';
 
-export function getChefPoleEdtDashboardStats() {
+export function getEdtManagerDashboardStats(establishmentId = resolveEdtEstablishmentId()) {
   const weekStart = weekStartIso(new Date());
-  const groupes = listDigitalGroupes();
+  const groupes = listEdtGroupes(establishmentId);
+  const filieres = listEdtFilieres(establishmentId);
   const summary = getEdtWeekSummary(weekStart, groupes.length);
   const schedules = getSchedulesForWeek(weekStart);
 
-  const filiereChart = DIGITAL_FILIERES.map((f) => {
+  const filiereChart = filieres.map((f) => {
     const list = groupes.filter((g) => g.filiereCode === f.code);
     const pub = list.filter((g) =>
       schedules.some(
@@ -34,7 +36,12 @@ export function getChefPoleEdtDashboardStats() {
     summary,
     filiereChart,
     stagiaireCount: stagiaireEstimate,
-    filiereCount: DIGITAL_FILIERES.length,
+    filiereCount: filieres.length,
     classCount: groupes.length,
   };
+}
+
+/** @deprecated Préférer getEdtManagerDashboardStats */
+export function getChefPoleEdtDashboardStats() {
+  return getEdtManagerDashboardStats('cmc');
 }

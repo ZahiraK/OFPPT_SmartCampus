@@ -1,12 +1,13 @@
 import XLSX, { type WorkSheet } from 'xlsx-js-style';
-import { CMC_EDT_COLORS } from './edtTheme';
+import { getEdtColors } from './edtTheme';
+import { resolveEdtEstablishmentId } from './edtEstablishment';
 import { EDT_COLUMNS, EDT_ROW_LABELS } from './edtTimetable';
 
 const META_HEADER_ROW = 6;
 const DATA_START_ROW = 7;
 const ROWS_PER_DAY = EDT_ROW_LABELS.length;
 
-function thinBorder(rgb = CMC_EDT_COLORS.neutral200) {
+function thinBorder(rgb = getEdtColors().neutral200) {
   const side = { style: 'thin' as const, color: { rgb } };
   return { top: side, bottom: side, left: side, right: side };
 }
@@ -24,9 +25,9 @@ function cellStyle(opts: {
       name: 'Calibri',
       sz: opts.size ?? 10,
       bold: opts.bold ?? false,
-      color: { rgb: opts.fontColor ?? CMC_EDT_COLORS.neutral800 },
+      color: { rgb: opts.fontColor ?? getEdtColors().neutral800 },
     },
-    fill: { fgColor: { rgb: opts.fill ?? CMC_EDT_COLORS.white } },
+    fill: { fgColor: { rgb: opts.fill ?? getEdtColors().white } },
     alignment: {
       vertical: 'center' as const,
       horizontal: opts.hAlign ?? 'left',
@@ -46,6 +47,7 @@ function setCell(ws: WorkSheet, r: number, c: number, style: ReturnType<typeof c
 /** Applique le thème SmartCampus sur une feuille grille EDT */
 export function applyEdtGridSheetTheme(ws: WorkSheet): void {
   if (!ws['!ref']) return;
+  const colors = getEdtColors(resolveEdtEstablishmentId());
   const range = XLSX.utils.decode_range(ws['!ref']);
 
   for (let r = range.s.r; r <= range.e.r; r++) {
@@ -55,8 +57,8 @@ export function applyEdtGridSheetTheme(ws: WorkSheet): void {
 
       if (r <= 1) {
         setCell(ws, r, c, cellStyle({
-          fill: r === 0 && c === 0 ? CMC_EDT_COLORS.primary : CMC_EDT_COLORS.primary50,
-          fontColor: r === 0 && c === 0 ? CMC_EDT_COLORS.white : CMC_EDT_COLORS.neutral800,
+          fill: r === 0 && c === 0 ? colors.primary : colors.primary50,
+          fontColor: r === 0 && c === 0 ? colors.white : colors.neutral800,
           bold: c === 0 || c === 2,
           hAlign: c === 2 ? 'center' : 'left',
         }));
@@ -65,7 +67,7 @@ export function applyEdtGridSheetTheme(ws: WorkSheet): void {
 
       if (r >= 2 && r <= 4) {
         setCell(ws, r, c, cellStyle({
-          fill: CMC_EDT_COLORS.primary50,
+          fill: colors.primary50,
           bold: c === 0,
         }));
         continue;
@@ -74,8 +76,8 @@ export function applyEdtGridSheetTheme(ws: WorkSheet): void {
       if (r === META_HEADER_ROW) {
         const isBreak = c >= 2 && EDT_COLUMNS[c - 2]?.type === 'break';
         setCell(ws, r, c, cellStyle({
-          fill: isBreak ? CMC_EDT_COLORS.neutral200 : CMC_EDT_COLORS.primary,
-          fontColor: isBreak ? CMC_EDT_COLORS.neutral500 : CMC_EDT_COLORS.white,
+          fill: isBreak ? colors.neutral200 : colors.primary,
+          fontColor: isBreak ? colors.neutral500 : colors.white,
           bold: true,
           hAlign: 'center',
           size: isBreak ? 8 : 9,
@@ -96,24 +98,24 @@ export function applyEdtGridSheetTheme(ws: WorkSheet): void {
 
         if (isDayCol && rowInDay === 0) {
           setCell(ws, r, c, cellStyle({
-            fill: CMC_EDT_COLORS.primary100,
+            fill: colors.primary100,
             bold: true,
             hAlign: 'center',
           }));
         } else if (isKindCol) {
           setCell(ws, r, c, cellStyle({
-            fill: CMC_EDT_COLORS.neutral100,
+            fill: colors.neutral100,
             bold: true,
             size: 9,
           }));
         } else if (isBreak) {
           setCell(ws, r, c, cellStyle({
-            fill: CMC_EDT_COLORS.neutral200,
+            fill: colors.neutral200,
             hAlign: 'center',
           }));
         } else {
           setCell(ws, r, c, cellStyle({
-            fill: hasContent ? CMC_EDT_COLORS.primary50 : CMC_EDT_COLORS.white,
+            fill: hasContent ? colors.primary50 : colors.white,
             hAlign: 'center',
           }));
         }
@@ -125,11 +127,12 @@ export function applyEdtGridSheetTheme(ws: WorkSheet): void {
 
 export function applyModeEmploiTheme(ws: WorkSheet): void {
   if (!ws['!ref']) return;
+  const colors = getEdtColors(resolveEdtEstablishmentId());
   const range = XLSX.utils.decode_range(ws['!ref']);
   for (let r = range.s.r; r <= range.e.r; r++) {
     setCell(ws, r, 0, cellStyle({
-      fill: r === 0 ? CMC_EDT_COLORS.primary : CMC_EDT_COLORS.white,
-      fontColor: r === 0 ? CMC_EDT_COLORS.white : CMC_EDT_COLORS.neutral800,
+      fill: r === 0 ? colors.primary : colors.white,
+      fontColor: r === 0 ? colors.white : colors.neutral800,
       bold: r === 0,
       wrap: true,
     }));

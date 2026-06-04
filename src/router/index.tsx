@@ -44,6 +44,8 @@ import { GestionnaireDashboard } from '@/pages/gestionnaire/DashboardPage';
 import { GestionnaireDemandesPage } from '@/pages/gestionnaire/DemandesPage';
 import { GestionnaireJustificationsPage } from '@/pages/gestionnaire/JustificationsPage';
 import { GestionnaireAbsencesHistoryPage } from '@/pages/gestionnaire/AbsencesHistoryPage';
+import { GestionnaireEdtGestionPage } from '@/pages/gestionnaire/EdtGestionPage';
+import { GestionnaireAffectationsPage } from '@/pages/gestionnaire/AffectationsPage';
 
 function ProtectedRoute({ allowedRole }: { allowedRole: Role }) {
   const { user, loading } = useAuth();
@@ -196,6 +198,8 @@ const router = createBrowserRouter([
         element: <RoleLayout role="gestionnaire" />,
         children: [
           { path: 'dashboard', element: <GestionnaireDashboard /> },
+          { path: 'edt', element: <GestionnaireEdtGestionPage /> },
+          { path: 'affectations', element: <GestionnaireAffectationsPage /> },
           { path: 'demandes', element: <GestionnaireDemandesPage /> },
           { path: 'absences', element: <GestionnaireAbsencesHistoryPage /> },
           { path: 'justifications', element: <GestionnaireJustificationsPage /> },

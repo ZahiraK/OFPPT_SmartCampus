@@ -1,5 +1,4 @@
 import type {
-  DigitalFiliereCode,
   EdtCsvRow,
   EdtScheduleRecord,
   EdtScheduleStatus,
@@ -7,12 +6,12 @@ import type {
   SessionType,
 } from '@/types';
 import {
-  DIGITAL_POLE_ID,
-  getGroupeByCode,
-  getGroupeById,
+  getEdtGroupeByCode,
+  getEdtGroupeById,
+  getEdtPoleId,
   normalizePersonKey,
-  resolveFormateurId,
-} from './edtCatalog';
+  resolveEdtFormateurId,
+} from './edtCatalogScope';
 import {
   EDT_IMPORT_HEADERS,
   EDT_TEMPLATE_EXAMPLE_ROWS,
@@ -31,7 +30,8 @@ import {
   parseEdtDay,
   slotStartHour,
 } from './edtTimetable';
-import { DEMO_GROUPE_ID, DEMO_MODULE } from './constants';
+import { getDemoGroupeId, DEMO_MODULE } from './constants';
+import { resolveEdtEstablishmentId } from './edtEstablishment';
 import {
   loadStoredEdtSchedules,
   loadStoredEdtSessions,
@@ -171,7 +171,7 @@ export function validateEdtBlockPlacement(
 
 function csvRowToBlock(row: EdtCsvRow, index: number): EdtBlock {
   const { startCol, endCol } = parseEdtCreneau(row.creneau);
-  const formateurId = resolveFormateurId(row.formateurEmail ?? row.formateur);
+  const formateurId = resolveEdtFormateurId(row.formateurEmail ?? row.formateur);
   return {
     id: `blk-${row.groupeCode}-${row.jour}-${row.creneau}-${index}`,
     day: parseEdtDay(row.jour),
@@ -214,7 +214,7 @@ function blockToSessions(
       dateTime: date,
       duration: EDT_SESSION_HOURS,
       type: sessionType,
-      poleId: DIGITAL_POLE_ID,
+      poleId: getEdtPoleId(),
     });
   }
 
@@ -263,7 +263,7 @@ export function importEdtFromCsvRows(
   let skippedRowCount = 0;
 
   rows.forEach((row, index) => {
-    const g = getGroupeByCode(row.groupeCode);
+    const g = getEdtGroupeByCode(row.groupeCode);
     if (!g) {
       skippedRowCount += 1;
       unknownCodes.add(row.groupeCode.trim().toUpperCase() || '(vide)');
@@ -289,10 +289,10 @@ export function importEdtFromCsvRows(
   const newSchedules: EdtScheduleRecord[] = [];
 
   for (const [groupeId, { rows: gRows, blocks }] of byGroupe) {
-    const groupe = getGroupeByCode(gRows[0].groupeCode)!;
+    const groupe = getEdtGroupeByCode(gRows[0].groupeCode)!;
     const schedule: EdtScheduleRecord = {
       id: `edt-${weekStart}-${groupeId}`,
-      poleId: DIGITAL_POLE_ID,
+      poleId: getEdtPoleId(),
       filiereCode: groupe.filiereCode,
       groupeId,
       groupeCode: groupe.code,
@@ -363,7 +363,7 @@ export function importEdtFromCsvRows(
 }
 
 export interface EdtPublishFilter {
-  filiereCode?: DigitalFiliereCode;
+  filiereCode?: string;
   groupeId?: string;
   /** true = pas de notification (ex. seed démo automatique) */
   silent?: boolean;
@@ -510,7 +510,7 @@ export function isStaleDevwfs202Edt(blocks: EdtBlock[]): boolean {
 export function repairDevwfs202EdtIfStale(weekStart: string): boolean {
   const ws = parseWeekInput(weekStart);
   const hit = loadStoredEdtSchedules().find(
-    (s) => s.groupeId === DEMO_GROUPE_ID && s.weekStart === ws
+    (s) => s.groupeId === getDemoGroupeId(resolveEdtEstablishmentId()) && s.weekStart === ws
   );
   if (!hit || !isStaleDevwfs202Edt(hit.blocks as EdtBlock[])) return false;
   const rows = devwfs202TemplateCsvRows();
@@ -518,7 +518,10 @@ export function repairDevwfs202EdtIfStale(weekStart: string): boolean {
   importEdtFromCsvRows(rows, new Date(`${ws}T12:00:00`), 'demo-repair', {
     merge: true,
   });
-  publishEdtForWeek(ws, 'demo-repair', { silent: true, groupeId: DEMO_GROUPE_ID });
+  publishEdtForWeek(ws, 'demo-repair', {
+    silent: true,
+    groupeId: getDemoGroupeId(resolveEdtEstablishmentId()),
+  });
   return true;
 }
 
@@ -527,7 +530,7 @@ export function repairAllStaleDevwfs202InStorage(): boolean {
   const weeks = [
     ...new Set(
       loadStoredEdtSchedules()
-        .filter((s) => s.groupeId === DEMO_GROUPE_ID)
+        .filter((s) => s.groupeId === getDemoGroupeId(resolveEdtEstablishmentId()))
         .map((s) => s.weekStart)
     ),
   ];
@@ -663,7 +666,7 @@ function applyEdtBlockPatch(
   const formateurId =
     opts?.formateurId ??
     (patch.formateur
-      ? resolveFormateurId(patch.formateur) ?? current.formateurId
+      ? resolveEdtFormateurId(patch.formateur) ?? current.formateurId
       : current.formateurId);
 
   const updated: EdtBlock = {
@@ -699,7 +702,7 @@ export function updateFormateurEdtBlock(
 
   const owns =
     current.formateurId === formateurId ||
-    resolveFormateurId(current.formateur) === formateurId;
+    resolveEdtFormateurId(current.formateur) === formateurId;
   if (!owns) {
     return { ok: false, reason: 'Vous ne pouvez modifier que vos propres séances.' };
   }
@@ -736,13 +739,13 @@ export function getOrCreateDraftScheduleForGroupe(
   const hit = schedules.find((s) => s.groupeId === groupeId && s.weekStart === ws);
   if (hit) return { ok: true, schedule: hit };
 
-  const groupe = getGroupeById(groupeId);
+  const groupe = getEdtGroupeById(groupeId);
   if (!groupe) return { ok: false, reason: 'Classe introuvable.' };
 
   const now = new Date();
   const schedule: EdtScheduleRecord = {
     id: `edt-${ws}-${groupeId}`,
-    poleId: DIGITAL_POLE_ID,
+    poleId: getEdtPoleId(),
     filiereCode: groupe.filiereCode,
     groupeId,
     groupeCode: groupe.code,
@@ -824,7 +827,7 @@ export function addChefEdtBlock(
     module,
     formateur,
     salle,
-    formateurId: resolveFormateurId(formateur),
+    formateurId: resolveEdtFormateurId(formateur),
     manual: input.manual ?? true,
   };
 

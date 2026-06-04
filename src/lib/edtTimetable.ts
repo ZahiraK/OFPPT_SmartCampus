@@ -1,5 +1,7 @@
 /** OFPPT EDT — créneaux fixes CMC */
 
+import type { EstablishmentId } from '@/types';
+
 export const EDT_DAYS = ['LUNDI', 'MARDI', 'MERCREDI', 'JEUDI', 'VENDREDI', 'SAMEDI'] as const;
 
 const DAY_ALIASES: Record<string, number> = {
@@ -115,6 +117,24 @@ export const DEFAULT_EDT_META: EdtMeta = {
   niveau: '',
   modeFormation: 'Cours du jour',
 };
+
+const EDT_META_BY_ESTABLISHMENT: Record<EstablishmentId, EdtMeta> = {
+  cmc: DEFAULT_EDT_META,
+  ofppt: {
+    institution: 'OFPPT — Centre de formation',
+    title: 'EMPLOI DU TEMPS PAR GROUPE',
+    anneeFormation: '2025/2026',
+    groupe: 'DEVWFS201',
+    masseHoraire: '0H',
+    annee: '2',
+    niveau: '',
+    modeFormation: 'Formation qualifiante',
+  },
+};
+
+export function getEstablishmentEdtMeta(establishmentId: EstablishmentId = 'cmc'): EdtMeta {
+  return { ...EDT_META_BY_ESTABLISHMENT[establishmentId] };
+}
 
 /** Données calquées sur le document OFPPT (photo) */
 export function getEdtBlocksForWeek(): EdtBlock[] {

@@ -6,7 +6,7 @@ import { EdtWeekView } from '@/components/edt/EdtWeekView';
 
 import { useAuth } from '@/hooks/useAuth';
 
-import { DEMO_GROUPE_ID } from '@/lib/constants';
+import { getDemoGroupeId } from '@/lib/constants';
 
 import { ensurePublishedEdtForDemoWeek } from '@/lib/edtDemoSeed';
 
@@ -17,7 +17,8 @@ import {
   weekStartIso,
 } from '@/lib/edtScheduleService';
 
-import { getGroupeById } from '@/lib/edtCatalog';
+import { useEstablishmentId } from '@/hooks/useEstablishmentId';
+import { getEdtGroupeById } from '@/lib/edtCatalogScope';
 
 
 
@@ -57,9 +58,10 @@ export function EdtPage() {
 
 
 
-  const groupeId = user?.groupeId ?? DEMO_GROUPE_ID;
+  const establishmentId = useEstablishmentId();
+  const groupeId = user?.groupeId ?? getDemoGroupeId(establishmentId);
 
-  const groupeCode = getGroupeById(groupeId)?.code ?? 'DEVWFS202';
+  const groupeCode = getEdtGroupeById(groupeId, establishmentId)?.code ?? 'DEVWFS202';
 
 
 
