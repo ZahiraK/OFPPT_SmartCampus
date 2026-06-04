@@ -66,6 +66,19 @@ body {
   animation: shake 0.4s ease-in-out;
 }
 
+@keyframes detect-flash {
+  0% {
+    background-color: rgba(22, 163, 74, 0.4);
+  }
+  100% {
+    background-color: rgba(22, 163, 74, 0.95);
+  }
+}
+
+.animate-detect-flash {
+  animation: detect-flash 0.5s ease-out;
+}
+
 .bg-dot-grid {
   background-image: radial-gradient(circle, color-mix(in srgb, var(--brand) 12%, transparent) 1px, transparent 1px);
   background-size: 24px 24px;

@@ -4,9 +4,17 @@ import path from 'path';
 
 export default defineConfig({
   plugins: [react()],
+  optimizeDeps: {
+    include: ['@vladmandic/face-api'],
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+    },
+  },
+  server: {
+    proxy: {
+      '/api/face': { target: 'http://localhost:8000', changeOrigin: true },
     },
   },
 });

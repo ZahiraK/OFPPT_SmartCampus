@@ -4,13 +4,30 @@ import {
   signInWithEmailAndPassword,
   signOut,
 } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
-import { auth, db, isDemoMode } from '@/lib/firebase';
+import { auth, isDemoMode } from '@/lib/firebase';
 import { getDemoCredentials } from '@/lib/constants';
-import { useAuthStore, buildDemoUser } from '@/store/authStore';
+import { resolveFirestoreUser } from '@/lib/authProfiles';
+import { findStagiaireLogin } from '@/lib/stagiaireAccounts';
+import { useAuthStore, buildDemoUser, buildStagiaireUser } from '@/store/authStore';
 import { applyEstablishmentTheme } from '@/lib/establishments';
 import { useEstablishmentStore } from '@/store/establishmentStore';
-import type { EstablishmentId, Role, User } from '@/types';
+import type { EstablishmentId, Role } from '@/types';
+
+function resolveDemoRole(
+  email: string,
+  password: string,
+  establishmentId: EstablishmentId
+): Role | null {
+  const e = email.trim().toLowerCase();
+  const p = password.trim();
+  if (findStagiaireLogin(email, password)) return 'stagiaire';
+  const creds = getDemoCredentials(establishmentId);
+  for (const role of Object.keys(creds) as Role[]) {
+    const d = creds[role as keyof typeof creds];
+    if (d && d.email.toLowerCase() === e && d.password === p) return role;
+  }
+  return null;
+}
 
 export function useAuth() {
   const { user, loading, setUser, setLoading, logout: storeLogout } = useAuthStore();
@@ -35,20 +52,25 @@ export function useAuth() {
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
       if (!fbUser) {
         setUser(null);
+        setLoading(false);
         return;
       }
-      const snap = await getDoc(doc(db, 'users', fbUser.uid));
-      if (snap.exists()) {
-        setUser(snap.data() as User);
-      } else {
+      try {
+        const profile = await resolveFirestoreUser(fbUser.uid, fbUser.email);
+        setUser({
+          ...profile,
+          establishmentId: profile.establishmentId ?? establishmentId ?? 'cmc',
+        });
+      } catch {
         setUser({
           uid: fbUser.uid,
           email: fbUser.email ?? '',
-          displayName: fbUser.displayName ?? 'Utilisateur',
+          displayName: 'Utilisateur',
           role: 'stagiaire',
           establishmentId: establishmentId ?? 'cmc',
         });
       }
+      setLoading(false);
     });
     return () => unsub();
   }, [setUser, setLoading, establishmentId]);
@@ -58,23 +80,36 @@ export function useAuth() {
       const est: EstablishmentId = establishmentId ?? 'cmc';
 
       if (isDemoMode) {
+        const stagiaire = findStagiaireLogin(email, password);
+        if (stagiaire) {
+          setUser(buildStagiaireUser(stagiaire, est));
+          return { success: true, role: 'stagiaire', roleAdjusted: role !== 'stagiaire' };
+        }
         const creds = getDemoCredentials(est);
         const demo = creds[role as keyof typeof creds];
         if (demo && email === demo.email && password === demo.password) {
           setUser(buildDemoUser(role, est));
-          return { success: true };
+          return { success: true, role, roleAdjusted: false };
         }
-        return { success: false, error: 'Identifiants incorrects' };
+        const matched = resolveDemoRole(email, password, est);
+        if (!matched) return { success: false, error: 'Identifiants incorrects' };
+        setUser(buildDemoUser(matched, est));
+        return { success: true, role: matched, roleAdjusted: matched !== role };
       }
       try {
         const cred = await signInWithEmailAndPassword(auth, email, password);
-        const snap = await getDoc(doc(db, 'users', cred.user.uid));
-        if (snap.exists()) {
-          setUser(snap.data() as User);
-        }
-        return { success: true };
+        const profile = await resolveFirestoreUser(cred.user.uid, cred.user.email, role);
+        setUser({ ...profile, establishmentId: profile.establishmentId ?? est });
+        return {
+          success: true,
+          role: profile.role,
+          roleAdjusted: profile.role !== role,
+        };
       } catch {
-        return { success: false, error: 'Échec de connexion' };
+        return {
+          success: false,
+          error: 'Échec de connexion — vérifiez email/mot de passe dans Firebase Auth',
+        };
       }
     },
     [setUser, establishmentId]

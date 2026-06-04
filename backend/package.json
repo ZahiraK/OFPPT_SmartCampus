@@ -1,0 +1,7 @@
+{
+  "name": "cmc-face-api-scripts",
+  "private": true,
+  "scripts": {
+    "dev:api": "node scripts/run-api.js"
+  }
+}

@@ -1,52 +1,57 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { resolveStagiaireId } from '@/lib/stagiaireId';
+import { useAuthStore } from '@/store/authStore';
 import {
-  filterNotificationsForRole,
-  loadNotifications,
-  saveNotifications,
-  type AppNotification,
-} from '@/lib/notificationStore';
-import { useAuth } from '@/hooks/useAuth';
-import type { Role } from '@/types';
+  fetchNotificationsForUser,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from '@/services/notificationService';
+import type { AppNotification } from '@/types/notifications';
 
-export type Notification = AppNotification;
+export type { AppNotification as Notification };
 
-export function useNotifications(forRole?: Role) {
-  const { user } = useAuth();
-  const role = forRole ?? user?.role;
+export function useNotifications() {
+  const user = useAuthStore((s) => s.user);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const [allNotifications, setAllNotifications] = useState<Notification[]>(() =>
-    loadNotifications()
-  );
-
-  const notifications = useMemo(
-    () => filterNotificationsForRole(allNotifications, role),
-    [allNotifications, role]
-  );
-
-  const refresh = useCallback(() => setAllNotifications(loadNotifications()), []);
+  const refresh = useCallback(async () => {
+    if (!user) {
+      setNotifications([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      const list = await fetchNotificationsForUser(
+        user.uid,
+        user.role,
+        resolveStagiaireId(user)
+      );
+      setNotifications(list);
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
 
   useEffect(() => {
-    const onUpdate = () => refresh();
-    window.addEventListener('cmc-notifications-updated', onUpdate);
-    return () => window.removeEventListener('cmc-notifications-updated', onUpdate);
+    void refresh();
+    const id = window.setInterval(() => void refresh(), 15000);
+    return () => clearInterval(id);
   }, [refresh]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
-  const markAllRead = () => {
-    const visibleIds = new Set(notifications.map((n) => n.id));
-    const next = allNotifications.map((n) =>
-      visibleIds.has(n.id) ? { ...n, read: true } : n
-    );
-    saveNotifications(next);
-    setAllNotifications(next);
+  const markAllRead = async () => {
+    if (!user) return;
+    await markAllNotificationsRead(user.uid, user.role, resolveStagiaireId(user));
+    await refresh();
   };
 
-  const markRead = (id: string) => {
-    const next = allNotifications.map((n) => (n.id === id ? { ...n, read: true } : n));
-    saveNotifications(next);
-    setAllNotifications(next);
+  const markRead = async (id: string) => {
+    await markNotificationRead(id);
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
   };
 
-  return { notifications, unreadCount, markAllRead, markRead };
+  return { notifications, unreadCount, markAllRead, markRead, loading, refresh };
 }

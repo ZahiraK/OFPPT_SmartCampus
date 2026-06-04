@@ -6,6 +6,10 @@ import {
 } from 'firebase/firestore';
 import { db, isDemoMode } from './firebase';
 import { COLLECTIONS } from './constants';
+import { getDemoStudents, DEFAULT_GROUPE_DEMO } from './demoFaceData';
+import { ATTENDANCE_COLLECTIONS } from '@/services/attendanceService';
+import { buildEdtSessionsForFormateur } from './edtSessions';
+import type { Session } from '@/types';
 
 const POLES = [
   { id: 'pole-digital', name: 'Digital / AI', color: '#2BAABC', chefId: 'chef-001' },
@@ -111,32 +115,41 @@ export async function seedDatabase(): Promise<{ ok: boolean; message: string }> 
   await batch.commit();
 
   const sessionsBatch = writeBatch(db);
-  const modules = ['Développement Web', 'Bases de données', 'IA & ML', 'Langues & Soft Skills'];
-  let sessIdx = 0;
-  for (let week = 0; week < 2; week++) {
-    for (let day = 0; day < 6; day++) {
-      for (let slot = 0; slot < 3; slot++) {
-        const d = new Date();
-        d.setDate(d.getDate() - d.getDay() + 1 + day + week * 7);
-        d.setHours(8 + slot * 3, 0, 0, 0);
-        const id = `sess-${sessIdx++}`;
-        const type = slot === 2 ? 'langues' : slot === 1 ? 'online' : 'présentiel';
-        sessionsBatch.set(doc(db, COLLECTIONS.sessions, id), {
-          moduleId: `mod-${slot}`,
-          moduleName: modules[slot],
-          formateurId: 'form-001',
-          formateurName: 'Karim Bennani',
-          groupeId: 'grp-fil-digital-dev-1',
-          salle: `Salle ${String.fromCharCode(65 + slot)}${10 + day}`,
-          dateTime: Timestamp.fromDate(d),
-          duration: 2,
-          type,
-          poleId: 'pole-digital',
-        });
-      }
-    }
+  const edtSessions: Session[] = [
+    ...buildEdtSessionsForFormateur('form-001'),
+    ...buildEdtSessionsForFormateur('form-004'),
+  ];
+  for (const s of edtSessions) {
+    sessionsBatch.set(doc(db, COLLECTIONS.sessions, s.id), {
+      moduleId: s.moduleId,
+      moduleName: s.moduleName,
+      formateurId: s.formateurId,
+      formateurName: s.formateurName,
+      groupeId: s.groupeId,
+      salle: s.salle,
+      dateTime: Timestamp.fromDate(new Date(s.dateTime)),
+      duration: s.duration,
+      type: s.type,
+      poleId: s.poleId,
+    });
   }
   await sessionsBatch.commit();
+
+  const studentsBatch = writeBatch(db);
+  for (const s of getDemoStudents()) {
+    studentsBatch.set(doc(db, ATTENDANCE_COLLECTIONS.students, s.id), {
+      nom: s.nom,
+      prenom: s.prenom,
+      groupe: s.groupe || DEFAULT_GROUPE_DEMO,
+      email: s.email,
+      photoURL: s.photoURL ?? '',
+      embedding: s.embedding ?? [],
+      totalAbsences: s.totalAbsences ?? 0,
+      absencesNonJustifiees: s.absencesNonJustifiees ?? 0,
+      createdAt: Timestamp.now(),
+    });
+  }
+  await studentsBatch.commit();
 
   await setDoc(doc(db, COLLECTIONS.demandes, 'd1'), {
     stagiaireId: 'stag-001',

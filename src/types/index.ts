@@ -11,6 +11,8 @@ export interface User {
   displayName: string;
   email: string;
   establishmentId: EstablishmentId;
+  /** Id document students/stag-XXX (présences & notifications) */
+  stagiaireId?: string;
   photoURL?: string;
   poleId?: string;
   groupeId?: string;

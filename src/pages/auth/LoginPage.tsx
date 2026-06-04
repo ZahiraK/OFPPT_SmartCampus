@@ -11,6 +11,7 @@ import { Card } from '@/components/ui/Card';
 import { useAuth } from '@/hooks/useAuth';
 import { getDemoCredentials, ROLE_ROUTES } from '@/lib/constants';
 import { getEstablishment, getRolesForEstablishment, applyEstablishmentTheme } from '@/lib/establishments';
+import { STAGIAIRE_TEST_DEFAULT } from '@/lib/stagiaireAccounts';
 import { useEstablishmentStore } from '@/store/establishmentStore';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -65,24 +66,41 @@ export function LoginPage() {
 
   const onRoleSelect = (role: Role) => {
     setSelectedRole(role);
-    const demo = getDemoCredentials(establishmentId)[role as keyof ReturnType<typeof getDemoCredentials>];
-    if (demo) {
-      setValue('email', demo.email);
-      setValue('password', demo.password);
+    if (role === 'stagiaire' && establishmentId === 'cmc') {
+      setValue('email', STAGIAIRE_TEST_DEFAULT.email);
+      setValue('password', STAGIAIRE_TEST_DEFAULT.password);
+    } else {
+      const demo = getDemoCredentials(establishmentId)[role as keyof ReturnType<typeof getDemoCredentials>];
+      if (demo) {
+        setValue('email', demo.email);
+        setValue('password', demo.password);
+      }
     }
   };
 
   const onSubmit = async (data: LoginForm) => {
     const result = await login(data.email, data.password, selectedRole);
     if (result.success) {
+      const routeRole = (result.role ?? selectedRole) as Role;
+      if (result.roleAdjusted) {
+        toast.info(`Connecté en tant que ${t.roles[routeRole]}`);
+      }
       toast.success('Connexion réussie');
-      navigate(ROLE_ROUTES[selectedRole]);
+      navigate(ROLE_ROUTES[routeRole]);
     } else {
       toast.error(result.error ?? 'Erreur de connexion');
     }
   };
 
-  const demo = getDemoCredentials(establishmentId)[selectedRole as keyof ReturnType<typeof getDemoCredentials>];
+  const demoCreds = getDemoCredentials(establishmentId)[selectedRole as keyof ReturnType<typeof getDemoCredentials>];
+  const demo =
+    selectedRole === 'stagiaire' && establishmentId === 'cmc'
+      ? {
+          email: STAGIAIRE_TEST_DEFAULT.email,
+          password: STAGIAIRE_TEST_DEFAULT.password,
+          name: `${STAGIAIRE_TEST_DEFAULT.displayName} (${STAGIAIRE_TEST_DEFAULT.stagiaireId})`,
+        }
+      : demoCreds;
 
   return (
     <div
@@ -165,6 +183,12 @@ export function LoginPage() {
             <p className="text-xs text-neutral-600">
               {demo.email} / {demo.password}
             </p>
+            {selectedRole === 'stagiaire' && establishmentId === 'cmc' && (
+              <p className="text-xs text-neutral-500 mt-1">
+                Lié à <strong>stag-005 Omar Benali</strong> — marquez-le absent en séance, puis vérifiez la
+                cloche.
+              </p>
+            )}
           </div>
         )}
       </Card>

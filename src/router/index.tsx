@@ -42,6 +42,8 @@ import { EdtGestionPage } from '@/pages/chefpole/EdtGestionPage';
 import { AffectationsPage } from '@/pages/chefpole/AffectationsPage';
 import { GestionnaireDashboard } from '@/pages/gestionnaire/DashboardPage';
 import { GestionnaireDemandesPage } from '@/pages/gestionnaire/DemandesPage';
+import { GestionnaireJustificationsPage } from '@/pages/gestionnaire/JustificationsPage';
+import { GestionnaireAbsencesHistoryPage } from '@/pages/gestionnaire/AbsencesHistoryPage';
 
 function ProtectedRoute({ allowedRole }: { allowedRole: Role }) {
   const { user, loading } = useAuth();
@@ -195,6 +197,8 @@ const router = createBrowserRouter([
         children: [
           { path: 'dashboard', element: <GestionnaireDashboard /> },
           { path: 'demandes', element: <GestionnaireDemandesPage /> },
+          { path: 'absences', element: <GestionnaireAbsencesHistoryPage /> },
+          { path: 'justifications', element: <GestionnaireJustificationsPage /> },
         ],
       },
     ],

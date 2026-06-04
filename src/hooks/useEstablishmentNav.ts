@@ -59,7 +59,12 @@ const ALL_NAV: Record<Role, NavItem[]> = {
     { to: '/admin/stagiaires', label: t.nav.stagiaires, icon: Users },
   ],
   chefpole: [{ to: '/chefpole/dashboard', label: t.nav.dashboard, icon: LayoutDashboard }],
-  gestionnaire: [{ to: '/gestionnaire/dashboard', label: t.nav.dashboard, icon: LayoutDashboard }],
+  gestionnaire: [
+    { to: '/gestionnaire/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
+    { to: '/gestionnaire/demandes', label: t.nav.demandesAttestation, icon: FileText },
+    { to: '/gestionnaire/absences', label: 'Historique absences', icon: ClipboardCheck },
+    { to: '/gestionnaire/justifications', label: 'Justificatifs absences', icon: UserX },
+  ],
 };
 
 export function getNavForRole(role: Role, establishmentId: EstablishmentId): NavItem[] {
