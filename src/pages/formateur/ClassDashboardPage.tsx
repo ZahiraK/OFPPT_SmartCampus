@@ -8,11 +8,13 @@ import { StatCard } from '@/components/shared/StatCard';
 import { DataTable } from '@/components/shared/DataTable';
 import { Avatar } from '@/components/ui/Avatar';
 import { getFormateurClassById } from '@/lib/formateurClasses';
+import { useAuth } from '@/hooks/useAuth';
 import { t } from '@/lib/i18n';
 
 export function ClassDashboardPage() {
   const { classId } = useParams<{ classId: string }>();
-  const classroom = classId ? getFormateurClassById(classId) : undefined;
+  const { user } = useAuth();
+  const classroom = classId ? getFormateurClassById(classId, user?.uid) : undefined;
 
   if (!classroom) {
     return <Navigate to="/formateur/dashboard" replace />;

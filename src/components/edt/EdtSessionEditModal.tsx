@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/Input';
 import { EDT_DAYS, type EdtBlock, parseEdtCreneau } from '@/lib/edtTimetable';
 import {
   findScheduleContainingBlock,
+  updateChefEdtBlock,
   updateFormateurEdtBlock,
   weekStartIso,
 } from '@/lib/edtScheduleService';
@@ -13,20 +14,23 @@ const CRENEAU_OPTIONS = ['S1', 'S2', 'S3', 'S4', 'S1-S2', 'S2-S3', 'S3-S4'];
 
 interface EdtSessionEditModalProps {
   block: EdtBlock | null;
-  formateurId: string;
+  formateurId?: string;
   weekStart?: string;
+  mode?: 'formateur' | 'chef';
   onClose: () => void;
   onSaved: () => void;
 }
 
 export function EdtSessionEditModal({
   block,
-  formateurId,
+  formateurId = '',
   weekStart,
+  mode = 'formateur',
   onClose,
   onSaved,
 }: EdtSessionEditModalProps) {
   const [module, setModule] = useState('');
+  const [formateur, setFormateur] = useState('');
   const [salle, setSalle] = useState('');
   const [jour, setJour] = useState('0');
   const [creneau, setCreneau] = useState('S1');
@@ -36,6 +40,7 @@ export function EdtSessionEditModal({
   useEffect(() => {
     if (!block) return;
     setModule(block.module);
+    setFormateur(block.formateur);
     setSalle(block.salle);
     setJour(String(block.day));
     const cols = ['S1', 'S2', 'S3', 'S4'];
@@ -74,18 +79,19 @@ export function EdtSessionEditModal({
       return;
     }
 
-    const result = updateFormateurEdtBlock(
-      schedule.id,
-      block.id,
-      {
-        module: module.trim(),
-        salle: salle.trim(),
-        day: Number(jour),
-        startCol,
-        endCol,
-      },
-      formateurId
-    );
+    const patch = {
+      module: module.trim(),
+      salle: salle.trim(),
+      day: Number(jour),
+      startCol,
+      endCol,
+      ...(mode === 'chef' ? { formateur: formateur.trim() } : {}),
+    };
+
+    const result =
+      mode === 'chef'
+        ? updateChefEdtBlock(schedule.id, block.id, patch)
+        : updateFormateurEdtBlock(schedule.id, block.id, patch, formateurId);
 
     setSaving(false);
     if (!result.ok) {
@@ -102,9 +108,18 @@ export function EdtSessionEditModal({
       <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4">
         <h3 className="font-bold text-neutral-800">Modifier la séance</h3>
         <p className="text-xs text-neutral-500">
-          Le système vérifie que le groupe, la salle et votre planning restent libres sur ce créneau.
+          {mode === 'chef'
+            ? 'Vérification des conflits groupe, formateur et salle sur ce créneau.'
+            : 'Le système vérifie que le groupe, la salle et votre planning restent libres sur ce créneau.'}
         </p>
         <Input label="Module" value={module} onChange={(e) => setModule(e.target.value)} />
+        {mode === 'chef' && (
+          <Input
+            label="Formateur"
+            value={formateur}
+            onChange={(e) => setFormateur(e.target.value)}
+          />
+        )}
         <Input label="Salle" value={salle} onChange={(e) => setSalle(e.target.value)} />
         <div>
           <label className="text-sm font-medium">Jour</label>

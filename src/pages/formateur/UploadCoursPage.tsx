@@ -21,12 +21,16 @@ import type { CoursFile, CoursResourceType } from '@/types';
 export function UploadCoursPage() {
   const [searchParams] = useSearchParams();
   const preselectId = searchParams.get('class');
-  const classes = getFormateurClasses();
-  const [selectedClassId, setSelectedClassId] = useState<string | null>(
-    () => (preselectId && getFormateurClassById(preselectId) ? preselectId : null)
-  );
-  const classroom = selectedClassId ? getFormateurClassById(selectedClassId) : undefined;
   const { user } = useAuth();
+  const formateurId = user?.uid;
+  const classes = getFormateurClasses(formateurId);
+  const [selectedClassId, setSelectedClassId] = useState<string | null>(
+    () =>
+      preselectId && getFormateurClassById(preselectId, formateurId) ? preselectId : null
+  );
+  const classroom = selectedClassId
+    ? getFormateurClassById(selectedClassId, formateurId)
+    : undefined;
   const { items, publish } = useClassResources(selectedClassId ?? undefined);
 
   const [mode, setMode] = useState<CoursResourceType>('cours');

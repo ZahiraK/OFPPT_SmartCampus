@@ -8,7 +8,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { useAuthStore } from '@/store/authStore';
 import { useCollection } from '@/hooks/useFirestore';
 import { useStagiaireGrades } from '@/hooks/useStagiaireGrades';
-import { COLLECTIONS } from '@/lib/constants';
+import { COLLECTIONS, DEMO_GROUPE_ID } from '@/lib/constants';
 import { filterGradesByAnnee, getStagiaireAnneeCourante } from '@/lib/academicYear';
 import { computeOverallAverage, hasUnreadGrades } from '@/lib/stagiaireGrades';
 import { filterUpcomingEvenements } from '@/lib/evenements';
@@ -31,10 +31,11 @@ export function StagiaireDashboard() {
   const notesAvg = average === '—' ? average : `${average}/20`;
   const notesUnread = hasUnreadGrades(gradesAnnee);
 
+  const groupeId = user?.groupeId ?? DEMO_GROUPE_ID;
   const todaySessions = sessions.filter((s) => {
     const d = new Date(s.dateTime);
     const n = new Date();
-    return d.toDateString() === n.toDateString();
+    return d.toDateString() === n.toDateString() && s.groupeId === groupeId;
   });
 
   const prenom = user?.displayName?.split(' ')[0] ?? 'Stagiaire';

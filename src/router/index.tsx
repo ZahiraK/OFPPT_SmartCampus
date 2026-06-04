@@ -35,6 +35,7 @@ import { StagiairesPage } from '@/pages/admin/StagiairesPage';
 
 import { ChefPoleDashboard } from '@/pages/chefpole/DashboardPage';
 import { EdtGestionPage } from '@/pages/chefpole/EdtGestionPage';
+import { AffectationsPage } from '@/pages/chefpole/AffectationsPage';
 import { GestionnaireDashboard } from '@/pages/gestionnaire/DashboardPage';
 import { GestionnaireDemandesPage } from '@/pages/gestionnaire/DemandesPage';
 
@@ -154,6 +155,7 @@ const router = createBrowserRouter([
         children: [
           { path: 'dashboard', element: <ChefPoleDashboard /> },
           { path: 'edt', element: <EdtGestionPage /> },
+          { path: 'affectations', element: <AffectationsPage /> },
         ],
       },
     ],

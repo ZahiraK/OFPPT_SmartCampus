@@ -1,4 +1,5 @@
-import * as XLSX from 'xlsx';
+import XLSX from 'xlsx-js-style';
+import { applyEdtGridSheetTheme } from './edtExcelStyles';
 import {
   DEFAULT_EDT_META,
   EDT_COLUMNS,
@@ -74,6 +75,7 @@ export function exportEdtToExcel(
   });
 
   const ws = XLSX.utils.aoa_to_sheet(rows);
+  applyEdtGridSheetTheme(ws);
   ws['!cols'] = [{ wch: 14 }, { wch: 12 }, ...EDT_COLUMNS.map(() => ({ wch: 22 }))];
 
   const wb = XLSX.utils.book_new();

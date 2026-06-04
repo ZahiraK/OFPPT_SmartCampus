@@ -23,6 +23,17 @@ export interface FormateurClass {
 }
 
 import { DEMO_GROUP_STAGIAIRES } from '@/lib/demoStagiaires';
+import {
+  DIGITAL_FILIERES,
+  getGroupeById,
+} from '@/lib/edtCatalog';
+import { getAssignmentsForFormateur } from '@/lib/chefPoleAssignments';
+
+const FILIERE_COLORS: Record<string, string> = {
+  DEV: '#2BAABC',
+  ID: '#8b5cf6',
+  DD: '#f59e0b',
+};
 
 const CLASS_STAGIAIRE_EMAIL: Record<string, string> = {
   'stag-001': 'amina.benjelloun@cmc.ma',
@@ -145,16 +156,63 @@ const CLASSES: FormateurClass[] = [
   },
 ];
 
-export function getFormateurClasses(): FormateurClass[] {
+function buildClassFromGroupe(groupeId: string): FormateurClass | undefined {
+  const g = getGroupeById(groupeId);
+  if (!g) return undefined;
+  const filiere = DIGITAL_FILIERES.find((f) => f.code === g.filiereCode);
+  return {
+    id: g.groupeId,
+    code: g.code,
+    title: g.name,
+    filiere: filiere?.label ?? g.filiereCode,
+    color: FILIERE_COLORS[g.filiereCode] ?? '#2BAABC',
+    stagiaireCount: 0,
+    presenceRate: 0,
+    absencesWeek: 0,
+    resourcesCount: 0,
+    sessionsWeek: 0,
+    stagiaires: [],
+  };
+}
+
+/** Classes du formateur : affectations chef de pôle, sinon démo pour form-001 */
+export function getFormateurClasses(formateurId?: string): FormateurClass[] {
+  if (formateurId) {
+    const assignments = getAssignmentsForFormateur(formateurId);
+    if (assignments.length > 0) {
+      return assignments
+        .map((a) => buildClassFromGroupe(a.groupeId))
+        .filter((c): c is FormateurClass => c !== undefined);
+    }
+    if (formateurId !== 'form-001') return [];
+  }
   return CLASSES;
 }
 
-export function getFormateurClassById(id: string): FormateurClass | undefined {
+export function getFormateurClassById(
+  id: string,
+  formateurId?: string
+): FormateurClass | undefined {
+  if (formateurId) {
+    const hit = getFormateurClasses(formateurId).find((c) => c.id === id);
+    if (hit) return hit;
+  }
+  const fromGroupe = buildClassFromGroupe(id);
+  if (fromGroupe) return fromGroupe;
   return CLASSES.find((c) => c.id === id);
 }
 
-export function getFormateurGeneralStats() {
-  const classes = CLASSES;
+export function getFormateurGeneralStats(formateurId?: string) {
+  const classes = getFormateurClasses(formateurId);
+  if (classes.length === 0) {
+    return {
+      classCount: 0,
+      totalStagiaires: 0,
+      avgPresence: 0,
+      totalAbsences: 0,
+      totalResources: 0,
+    };
+  }
   const totalStagiaires = classes.reduce((s, c) => s + c.stagiaireCount, 0);
   const avgPresence = Math.round(
     classes.reduce((s, c) => s + c.presenceRate, 0) / classes.length

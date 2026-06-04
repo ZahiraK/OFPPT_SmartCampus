@@ -245,6 +245,8 @@ export interface EdtCsvRow {
   creneau: string;
   module: string;
   formateur: string;
+  /** Optionnel — prioritaire pour relier la séance au compte formateur */
+  formateurEmail?: string;
   salle: string;
   type?: SessionType;
 }
@@ -259,9 +261,13 @@ export interface EdtScheduleBlock {
   salle: string;
   highlight?: boolean;
   formateurId?: string;
+  /** Ajout ou correction manuelle par le chef de pôle (après import) */
+  manual?: boolean;
 }
 
-/** Emploi du temps hebdomadaire publié pour un groupe */
+export type EdtScheduleStatus = 'draft' | 'published';
+
+/** Emploi du temps hebdomadaire d'une classe (brouillon ou publié par le chef de pôle) */
 export interface EdtScheduleRecord {
   id: string;
   poleId: string;
@@ -275,7 +281,11 @@ export interface EdtScheduleRecord {
     annee?: '1' | '2';
     masseHoraire?: string;
   };
+  /** Absent sur d'anciennes données : considéré publié */
+  status?: EdtScheduleStatus;
   importedAt: Date;
   importedBy: string;
   updatedAt: Date;
+  publishedAt?: Date;
+  publishedBy?: string;
 }

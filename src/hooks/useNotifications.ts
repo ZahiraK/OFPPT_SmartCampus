@@ -1,50 +1,51 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  filterNotificationsForRole,
+  loadNotifications,
+  saveNotifications,
+  type AppNotification,
+} from '@/lib/notificationStore';
+import { useAuth } from '@/hooks/useAuth';
+import type { Role } from '@/types';
 
-export interface Notification {
-  id: string;
-  title: string;
-  message: string;
-  read: boolean;
-  createdAt: Date;
-}
+export type Notification = AppNotification;
 
-const MOCK_NOTIFICATIONS: Notification[] = [
-  {
-    id: '1',
-    title: 'Nouvelle note',
-    message: 'Une note a été publiée pour le module Développement Web',
-    read: false,
-    createdAt: new Date(),
-  },
-  {
-    id: '2',
-    title: 'Demande mise à jour',
-    message: 'Votre demande administratif est en cours de traitement',
-    read: false,
-    createdAt: new Date(Date.now() - 3600000),
-  },
-  {
-    id: '3',
-    title: 'EDT publié',
-    message: "L'emploi du temps de la semaine prochaine est disponible",
-    read: true,
-    createdAt: new Date(Date.now() - 86400000),
-  },
-];
+export function useNotifications(forRole?: Role) {
+  const { user } = useAuth();
+  const role = forRole ?? user?.role;
 
-export function useNotifications() {
-  const [notifications, setNotifications] = useState(MOCK_NOTIFICATIONS);
+  const [allNotifications, setAllNotifications] = useState<Notification[]>(() =>
+    loadNotifications()
+  );
+
+  const notifications = useMemo(
+    () => filterNotificationsForRole(allNotifications, role),
+    [allNotifications, role]
+  );
+
+  const refresh = useCallback(() => setAllNotifications(loadNotifications()), []);
+
+  useEffect(() => {
+    const onUpdate = () => refresh();
+    window.addEventListener('cmc-notifications-updated', onUpdate);
+    return () => window.removeEventListener('cmc-notifications-updated', onUpdate);
+  }, [refresh]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   const markAllRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    const visibleIds = new Set(notifications.map((n) => n.id));
+    const next = allNotifications.map((n) =>
+      visibleIds.has(n.id) ? { ...n, read: true } : n
+    );
+    saveNotifications(next);
+    setAllNotifications(next);
   };
 
   const markRead = (id: string) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
-    );
+    const next = allNotifications.map((n) => (n.id === id ? { ...n, read: true } : n));
+    saveNotifications(next);
+    setAllNotifications(next);
   };
 
   return { notifications, unreadCount, markAllRead, markRead };

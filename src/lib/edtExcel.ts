@@ -1,109 +1,101 @@
-import * as XLSX from 'xlsx';
-import { DIGITAL_FILIERES, DIGITAL_GROUPES } from './edtCatalog';
+import XLSX from 'xlsx-js-style';
 import {
-  EDT_IMPORT_HEADERS,
-  EDT_TEMPLATE_EXAMPLE_ROWS,
-  parseEdtMatrix,
+  buildEdtGridWorkbook,
+  isEdtGridWorkbook,
+  parseEdtGridWorkbook,
+} from './edtExcelGrid';
+import {
   findEdtHeaderMap,
+  parseEdtMatrix,
   type ParseEdtImportResult,
 } from './edtImportParse';
 
 const SAISIE_SHEET = 'Saisie';
-const AIDE_SHEET = 'Aide';
-const REF_SHEET = 'Référence';
+const SAISIE_FILIERE_SHEETS = ['Saisie_DEV', 'Saisie_ID', 'Saisie_DD'] as const;
+const LEGACY_SKIP = new Set([
+  'Aide',
+  'Filières',
+  'Groupes',
+  'Formateurs',
+  'Routage_app',
+  'Mode_emploi',
+]);
 
-function buildWorkbook(): XLSX.WorkBook {
-  const wb = XLSX.utils.book_new();
-
-  const saisieRows: unknown[][] = [
-    [...EDT_IMPORT_HEADERS],
-    ...EDT_TEMPLATE_EXAMPLE_ROWS,
-  ];
-  const wsSaisie = XLSX.utils.aoa_to_sheet(saisieRows);
-  wsSaisie['!cols'] = [
-    { wch: 12 },
-    { wch: 14 },
-    { wch: 10 },
-    { wch: 8 },
-    { wch: 36 },
-    { wch: 22 },
-    { wch: 18 },
-    { wch: 12 },
-  ];
-  XLSX.utils.book_append_sheet(wb, wsSaisie, SAISIE_SHEET);
-
-  const refRows: unknown[][] = [
-    ['Filière', 'Code filière', 'Code groupe', 'Libellé groupe', 'Année'],
-    ...DIGITAL_GROUPES.map((g) => {
-      const fil = DIGITAL_FILIERES.find((f) => f.code === g.filiereCode);
-      return [fil?.label ?? g.filiereCode, g.filiereCode, g.code, g.name, g.annee ?? ''];
-    }),
-  ];
-  const wsRef = XLSX.utils.aoa_to_sheet(refRows);
-  wsRef['!cols'] = [{ wch: 28 }, { wch: 12 }, { wch: 14 }, { wch: 22 }, { wch: 8 }];
-  XLSX.utils.book_append_sheet(wb, wsRef, REF_SHEET);
-
-  const aideRows: unknown[][] = [
-    ['Modèle emploi du temps — Pôle Digital (CMC)'],
-    [''],
-    ['1. Remplissez la feuille « Saisie » (une ligne = une séance).'],
-    ['2. filiere_code : ID | DEV | DD'],
-    ['3. groupe_code : voir feuille « Référence » (ex. DEVWFS202, IDG101)'],
-    ['4. jour : LUNDI, MARDI, MERCREDI, JEUDI, VENDREDI, SAMEDI'],
-    ['5. creneau : S1, S2, S3, S4 ou plage S1-S2, S2-S3, …'],
-    ['6. type : présentiel | online | langues'],
-    [''],
-    ['Créneaux OFPPT :'],
-    ['S1 : 08h30 – 10h50'],
-    ['S2 : 11h10 – 13h30'],
-    ['S3 : 13h30 – 15h50'],
-    ['S4 : 16h10 – 18h30'],
-  ];
-  const wsAide = XLSX.utils.aoa_to_sheet(aideRows);
-  wsAide['!cols'] = [{ wch: 72 }];
-  XLSX.utils.book_append_sheet(wb, wsAide, AIDE_SHEET);
-
-  return wb;
+/** Modèle Excel : une feuille par classe, grille identique à l’EDT affiché dans l’app */
+export function buildFullEdtWorkbook(): XLSX.WorkBook {
+  return buildEdtGridWorkbook();
 }
 
 export function downloadEdtExcelTemplate(): void {
-  const wb = buildWorkbook();
-  XLSX.writeFile(wb, 'modele-emploi-du-temps-cmc.xlsx');
+  const wb = buildEdtGridWorkbook();
+  XLSX.writeFile(wb, 'modele-edt-grille-cmc.xlsx');
 }
 
 export function parseEdtTemplateExamples(): ParseEdtImportResult {
-  return parseEdtMatrix([
-    [...EDT_IMPORT_HEADERS],
-    ...EDT_TEMPLATE_EXAMPLE_ROWS,
-  ]);
+  const wb = buildEdtGridWorkbook();
+  const devSheet = wb.Sheets['DEVWFS202'];
+  if (!devSheet) {
+    return { rows: [], errors: ['Feuille DEVWFS202 introuvable'], skippedLines: 0 };
+  }
+  return parseEdtGridWorkbook(wb);
 }
 
-function pickDataSheet(wb: XLSX.WorkBook): XLSX.WorkSheet | null {
+function mergeParseResults(parts: ParseEdtImportResult[]): ParseEdtImportResult {
+  return {
+    rows: parts.flatMap((p) => p.rows),
+    errors: parts.flatMap((p) => p.errors),
+    skippedLines: parts.reduce((n, p) => n + p.skippedLines, 0),
+  };
+}
+
+function parseLegacySaisieSheets(wb: XLSX.WorkBook): ParseEdtImportResult {
+  const sheets: XLSX.WorkSheet[] = [];
   if (wb.SheetNames.includes(SAISIE_SHEET)) {
-    return wb.Sheets[SAISIE_SHEET];
+    sheets.push(wb.Sheets[SAISIE_SHEET]);
+  } else {
+    for (const name of SAISIE_FILIERE_SHEETS) {
+      if (wb.SheetNames.includes(name)) sheets.push(wb.Sheets[name]);
+    }
   }
-  for (const name of wb.SheetNames) {
-    const sheet = wb.Sheets[name];
+  if (sheets.length === 0) {
+    for (const name of wb.SheetNames) {
+      if (LEGACY_SKIP.has(name)) continue;
+      const matrix = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[name], {
+        header: 1,
+        defval: '',
+      });
+      if (findEdtHeaderMap(matrix)) sheets.push(wb.Sheets[name]);
+    }
+  }
+
+  if (sheets.length === 0) {
+    return {
+      rows: [],
+      errors: ['Format non reconnu. Utilisez le modèle « emploi du temps » (grille par classe).'],
+      skippedLines: 0,
+    };
+  }
+
+  const parts = sheets.map((sheet) => {
     const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '' });
-    if (findEdtHeaderMap(matrix)) return sheet;
-  }
-  const first = wb.Sheets[wb.SheetNames[0]];
-  return first ?? null;
+    return parseEdtMatrix(matrix);
+  });
+  return mergeParseResults(parts);
 }
 
 export function parseEdtExcelBuffer(buffer: ArrayBuffer): ParseEdtImportResult {
   const wb = XLSX.read(buffer, { type: 'array' });
-  const sheet = pickDataSheet(wb);
-  if (!sheet) {
-    return { rows: [], errors: ['Feuille Excel vide ou illisible.'], skippedLines: 0 };
+
+  if (isEdtGridWorkbook(wb)) {
+    const grid = parseEdtGridWorkbook(wb);
+    if (grid.rows.length > 0 || grid.errors.length > 0) return grid;
   }
-  const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '' });
-  return parseEdtMatrix(matrix);
+
+  return parseLegacySaisieSheets(wb);
 }
 
 export async function parseEdtExcelFile(file: File): Promise<ParseEdtImportResult> {
-  const buffer = await file.arrayBuffer();
-  return parseEdtExcelBuffer(buffer);
+  return parseEdtExcelBuffer(await file.arrayBuffer());
 }
 
 export function isEdtExcelFile(file: File): boolean {

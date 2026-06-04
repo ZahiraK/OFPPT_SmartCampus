@@ -8,6 +8,7 @@ export function loadStoredEdtSchedules(): EdtScheduleRecord[] {
   return reviveDates(loadJson<EdtScheduleRecord>(SCHEDULES_KEY), [
     'importedAt',
     'updatedAt',
+    'publishedAt',
   ]);
 }
 

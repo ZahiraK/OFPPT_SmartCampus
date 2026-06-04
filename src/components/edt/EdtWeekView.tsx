@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Printer, FileSpreadsheet } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
@@ -17,25 +17,35 @@ import {
   type EdtMeta,
   type EdtRowKind,
 } from '@/lib/edtTimetable';
+import { edtHighlightClass } from '@/lib/edtTheme';
+import { weekStartIso } from '@/lib/edtScheduleService';
 import { cn } from '@/lib/utils';
 
-const cellBorder = 'border border-black';
-const highlightBg = 'bg-[#BDD7EE]';
+const cellBorder = 'border border-neutral-200';
+/** Colonne jour : assez large pour MERCREDI / VENDREDI sans chevauchement */
+const dayColClass = 'w-[5.25rem] min-w-[5.25rem] max-w-[5.25rem]';
+const dayCell =
+  'border border-neutral-200 bg-primary-100 text-primary-800 whitespace-nowrap overflow-hidden';
+const kindColClass = 'w-[4.75rem] min-w-[4.75rem] max-w-[4.75rem]';
+const kindCell = 'border border-neutral-200 bg-neutral-100 text-neutral-700 whitespace-nowrap';
+const breakCell = 'border border-neutral-200 bg-neutral-200';
+const sessionCell = 'border border-neutral-200 bg-white text-neutral-800';
+const sessionFilled = 'border border-primary-200 bg-primary-50 text-neutral-800';
 
 function TimeHeaderRow() {
   return (
     <tr>
-      <th className={cn(cellBorder, 'bg-neutral-100 w-14')} />
-      <th className={cn(cellBorder, 'bg-neutral-100 w-[72px]')} />
+      <th className={cn(cellBorder, 'bg-primary-100', dayColClass)} />
+      <th className={cn(cellBorder, 'bg-primary-100', kindColClass)} />
       {EDT_COLUMNS.map((col) => (
         <th
           key={col.id}
           className={cn(
             cellBorder,
-            'p-2 text-[11px] font-bold text-neutral-900 whitespace-pre-line leading-tight',
+            'p-2 text-[11px] font-bold whitespace-pre-line leading-tight',
             col.type === 'break'
-              ? 'bg-neutral-200 w-10 min-w-[40px] text-[9px] text-neutral-600'
-              : 'bg-neutral-100 min-w-[100px]'
+              ? 'bg-neutral-200 w-10 min-w-[40px] text-[9px] text-neutral-500'
+              : 'bg-primary-400 text-white min-w-[100px]'
           )}
         >
           {col.type === 'break' ? (
@@ -60,7 +70,9 @@ function EdtDataRow({
   isFirstRowOfDay,
   blocks,
   editableBlockIds,
+  manualBlockIds,
   onEditBlock,
+  showEditChrome = true,
 }: {
   dayIndex: number;
   dayLabel: string;
@@ -68,7 +80,10 @@ function EdtDataRow({
   isFirstRowOfDay: boolean;
   blocks: EdtBlock[];
   editableBlockIds?: Set<string>;
+  manualBlockIds?: Set<string>;
   onEditBlock?: (block: EdtBlock) => void;
+  /** false = même rendu que stagiaire, clic édition sans surbrillance */
+  showEditChrome?: boolean;
 }) {
   const segments = getDayRowSegments(dayIndex, blocks);
 
@@ -77,45 +92,46 @@ function EdtDataRow({
       {isFirstRowOfDay && (
         <th
           rowSpan={3}
-          className={cn(
-            cellBorder,
-            'bg-neutral-50 p-2 text-xs font-bold text-neutral-900 align-middle text-center'
-          )}
+          className={cn(dayCell, dayColClass, 'px-1 py-2 text-[10px] font-bold align-middle text-center')}
         >
-          {dayLabel}
+          <span className="block leading-tight">{dayLabel}</span>
         </th>
       )}
-      <th className={cn(cellBorder, 'bg-neutral-50 p-1 text-[10px] font-bold text-neutral-700')}>
+      <th className={cn(kindCell, kindColClass, 'p-1 text-[10px] font-bold')}>
         {rowKind}
       </th>
       {segments.map((seg, i) => {
         if (seg.kind === 'break') {
           return (
-            <td key={i} className={cn(cellBorder, 'bg-neutral-200 w-10')} />
+            <td key={i} className={cn(breakCell, 'w-10')} />
           );
         }
         if (seg.kind === 'empty') {
-          return <td key={i} className={cn(cellBorder, 'bg-white')} />;
+          return <td key={i} className={cn(sessionCell)} />;
         }
         const { block, colSpan } = seg;
+        const isManual = manualBlockIds?.has(block.id) || block.manual;
         const canEdit = editableBlockIds?.has(block.id) && rowKind === 'Module' && onEditBlock;
+        const editChrome = showEditChrome && canEdit;
         return (
           <td
             key={i}
             colSpan={colSpan}
             className={cn(
-              cellBorder,
+              block.module ? sessionFilled : sessionCell,
+              showEditChrome && isManual && rowKind === 'Module' && 'ring-2 ring-amber-300/80 bg-amber-50/90',
               'p-2 text-[11px] text-center align-middle relative group',
-              block.highlight && highlightBg,
-              canEdit && 'cursor-pointer hover:ring-2 hover:ring-primary/40'
+              block.highlight && edtHighlightClass,
+              editChrome && 'cursor-pointer hover:ring-2 hover:ring-primary-400/50',
+              canEdit && !showEditChrome && 'cursor-pointer'
             )}
             onClick={canEdit ? () => onEditBlock(block) : undefined}
-            title={canEdit ? 'Modifier la séance' : undefined}
+            title={editChrome ? (isManual ? 'Séance manuelle — modifier' : 'Modifier la séance') : undefined}
           >
             {getCellValue(block, rowKind)}
-            {canEdit && (
+            {editChrome && (
               <span className="absolute top-1 right-1 text-[9px] text-primary opacity-0 group-hover:opacity-100 print:hidden">
-                Modifier
+                {isManual ? 'Manuel' : 'Modifier'}
               </span>
             )}
           </td>
@@ -132,7 +148,14 @@ export interface EdtWeekViewProps {
   showWeekNav?: boolean;
   showExport?: boolean;
   editableBlockIds?: Set<string>;
+  manualBlockIds?: Set<string>;
   onEditBlock?: (block: EdtBlock) => void;
+  /** false = rendu identique au stagiaire (grille sans chrome d’édition) */
+  showEditChrome?: boolean;
+  /** Lundi de la semaine affichée (YYYY-MM-DD) — ex. gestion chef de pôle */
+  weekStartDate?: string;
+  /** Semaine affichée (YYYY-MM-DD lundi) — synchronise les données côté page */
+  onWeekChange?: (weekStart: string) => void;
   emptyMessage?: string;
 }
 
@@ -143,10 +166,29 @@ export function EdtWeekView({
   showWeekNav = true,
   showExport = true,
   editableBlockIds,
+  manualBlockIds,
   onEditBlock,
+  showEditChrome = true,
+  weekStartDate,
+  onWeekChange,
   emptyMessage,
 }: EdtWeekViewProps) {
-  const [weekBase, setWeekBase] = useState(new Date());
+  const [weekBase, setWeekBase] = useState(() =>
+    weekStartDate ? new Date(`${weekStartDate}T12:00:00`) : new Date()
+  );
+
+  useEffect(() => {
+    if (weekStartDate) {
+      setWeekBase(new Date(`${weekStartDate}T12:00:00`));
+    }
+  }, [weekStartDate]);
+
+  const shiftWeek = (deltaDays: number) => {
+    const next = new Date(weekBase.getTime() + deltaDays * 86400000);
+    setWeekBase(next);
+    onWeekChange?.(weekStartIso(next));
+  };
+
   const { start, label } = getWeekRange(weekBase);
   const periodLabel = formatEdtWeekPeriod(start);
   const hasBlocks = blocks.length > 0;
@@ -160,73 +202,72 @@ export function EdtWeekView({
     }
   };
 
+  const weekToolbar = (title || showWeekNav || showExport) && (
+    <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+      {title && <h2 className="text-lg font-bold text-neutral-800">{title}</h2>}
+      <div className="flex flex-wrap items-center gap-2 ml-auto">
+        {showWeekNav && (
+          <>
+            <Button variant="ghost" size="sm" onClick={() => shiftWeek(-7)}>
+              <ChevronLeft size={18} />
+            </Button>
+            <span className="font-medium text-neutral-700 text-sm min-w-[140px] text-center">
+              {label}
+            </span>
+            <Button variant="ghost" size="sm" onClick={() => shiftWeek(7)}>
+              <ChevronRight size={18} />
+            </Button>
+          </>
+        )}
+        {showExport && hasBlocks && (
+          <>
+            <Button variant="secondary" size="sm" onClick={handleExport}>
+              <FileSpreadsheet size={16} className="mr-1" />
+              Export Excel
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => window.print()}>
+              <Printer size={16} className="mr-1" />
+              Imprimer
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+
   if (!hasBlocks && emptyMessage) {
     return (
-      <Card className="text-center py-10">
-        <p className="text-neutral-600 text-sm">{emptyMessage}</p>
-      </Card>
+      <div className="space-y-4">
+        {weekToolbar}
+        <Card className="text-center py-10">
+          <p className="text-neutral-600 text-sm">{emptyMessage}</p>
+        </Card>
+      </div>
     );
   }
 
   return (
     <div className="space-y-4">
-      {(title || showWeekNav || showExport) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-          {title && <h2 className="text-lg font-bold text-neutral-800">{title}</h2>}
-          <div className="flex flex-wrap items-center gap-2 ml-auto">
-            {showWeekNav && (
-              <>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setWeekBase(new Date(weekBase.getTime() - 7 * 86400000))}
-                >
-                  <ChevronLeft size={18} />
-                </Button>
-                <span className="font-medium text-neutral-700 text-sm min-w-[140px] text-center">
-                  {label}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setWeekBase(new Date(weekBase.getTime() + 7 * 86400000))}
-                >
-                  <ChevronRight size={18} />
-                </Button>
-              </>
-            )}
-            {showExport && hasBlocks && (
-              <>
-                <Button variant="secondary" size="sm" onClick={handleExport}>
-                  <FileSpreadsheet size={16} className="mr-1" />
-                  Export Excel
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => window.print()}>
-                  <Printer size={16} className="mr-1" />
-                  Imprimer
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+      {weekToolbar}
 
       <div
         id="edt-print-area"
-        className="bg-white border border-black shadow-sm hidden md:block print:shadow-none print:border-black"
+        className="bg-white border border-neutral-200 rounded-xl shadow-card overflow-hidden block print:shadow-none print:rounded-none print:border-neutral-300"
       >
-        <div className="border-b border-black px-4 py-3 text-center">
-          <p className="text-left text-xs font-bold float-left">{meta.institution}</p>
-          <p className="text-right text-xs float-right">
-            MASSE HORAIRE/SEMAINE : <strong>{meta.masseHoraire}</strong>
+        <div className="border-b border-neutral-200 bg-primary-50 px-4 py-3 text-center">
+          <p className="text-left text-xs font-bold text-primary-700 float-left">{meta.institution}</p>
+          <p className="text-right text-xs text-neutral-600 float-right">
+            MASSE HORAIRE/SEMAINE : <strong className="text-neutral-800">{meta.masseHoraire}</strong>
           </p>
           <div className="clear-both" />
-          <h2 className="text-sm font-bold uppercase tracking-wide mt-2">{meta.title}</h2>
-          <p className="text-xs font-bold mt-1">PÉRIODE : {periodLabel}</p>
+          <h2 className="text-sm font-bold uppercase tracking-wide mt-2 text-neutral-800">
+            {meta.title}
+          </h2>
+          <p className="text-xs font-semibold text-primary-600 mt-1">PÉRIODE : {periodLabel}</p>
         </div>
 
-        <div className="grid grid-cols-2 border-b border-black text-[11px]">
-          <div className="p-3 border-r border-black space-y-1">
+        <div className="grid grid-cols-2 border-b border-neutral-200 text-[11px] bg-white">
+          <div className="p-3 border-r border-neutral-200 space-y-1">
             <p>
               <span className="font-semibold">Année de Formation :</span> {meta.anneeFormation}
             </p>
@@ -246,8 +287,8 @@ export function EdtWeekView({
               <span className="flex items-center gap-2">
                 <span
                   className={cn(
-                    'inline-block w-4 h-4 border-2 border-black',
-                    meta.annee === '1' && 'bg-black'
+                    'inline-block w-4 h-4 border-2 border-primary-400 rounded-sm',
+                    meta.annee === '1' && 'bg-primary-400'
                   )}
                 />
                 1ère Année
@@ -255,8 +296,8 @@ export function EdtWeekView({
               <span className="flex items-center gap-2">
                 <span
                   className={cn(
-                    'inline-block w-4 h-4 border-2 border-black',
-                    meta.annee === '2' && 'bg-black'
+                    'inline-block w-4 h-4 border-2 border-primary-400 rounded-sm',
+                    meta.annee === '2' && 'bg-primary-400'
                   )}
                 />
                 2ème Année
@@ -266,7 +307,11 @@ export function EdtWeekView({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse table-fixed min-w-[820px]">
+          <table className="w-full border-collapse table-fixed min-w-[860px]">
+            <colgroup>
+              <col className={dayColClass} />
+              <col className={kindColClass} />
+            </colgroup>
             <thead>
               <TimeHeaderRow />
             </thead>
@@ -281,7 +326,9 @@ export function EdtWeekView({
                     isFirstRowOfDay={rowIdx === 0}
                     blocks={blocks}
                     editableBlockIds={editableBlockIds}
+                    manualBlockIds={manualBlockIds}
                     onEditBlock={onEditBlock}
+                    showEditChrome={showEditChrome}
                   />
                 ))
               )}
@@ -289,7 +336,7 @@ export function EdtWeekView({
           </table>
         </div>
 
-        <div className="px-3 py-2 border-t border-black text-[10px] text-neutral-600 flex flex-wrap gap-4">
+        <div className="px-3 py-2 border-t border-neutral-200 bg-neutral-50 text-[10px] text-neutral-500 flex flex-wrap gap-4">
           <span>S1 : 08h30–10h50</span>
           <span>S2 : 11h10–13h30</span>
           <span>S3 : 13h30–15h50</span>
@@ -298,7 +345,7 @@ export function EdtWeekView({
         </div>
       </div>
 
-      <div className="md:hidden space-y-4 print:hidden">
+      <div className="lg:hidden space-y-4 print:hidden">
         <Card className="text-center !py-3">
           <p className="text-xs font-bold">{meta.institution}</p>
           <p className="text-sm font-bold mt-1">{meta.groupe}</p>
@@ -315,14 +362,18 @@ export function EdtWeekView({
                 <p className="text-sm text-neutral-400">—</p>
               ) : (
                 dayBlocks.map((b) => {
+                  const isManual = manualBlockIds?.has(b.id) || b.manual;
                   const canEdit = editableBlockIds?.has(b.id) && onEditBlock;
+                  const editChrome = showEditChrome && canEdit;
                   return (
                     <div
                       key={b.id}
                       className={cn(
                         'py-3 border-t border-neutral-100 first:border-0 first:pt-0 text-sm text-center',
-                        b.highlight && 'bg-[#BDD7EE] -mx-5 px-5 rounded',
-                        canEdit && 'cursor-pointer active:bg-neutral-50'
+                        b.highlight && `${edtHighlightClass} -mx-5 px-5 rounded`,
+                        showEditChrome && isManual && 'bg-amber-50 border-amber-200',
+                        canEdit && 'cursor-pointer',
+                        editChrome && 'active:bg-neutral-50'
                       )}
                       onClick={canEdit ? () => onEditBlock(b) : undefined}
                     >
@@ -332,7 +383,7 @@ export function EdtWeekView({
                       <p className="font-bold mt-1">{b.module}</p>
                       <p className="text-neutral-700 mt-1">{b.formateur}</p>
                       <p className="text-neutral-600 italic">{b.salle}</p>
-                      {canEdit && (
+                      {editChrome && (
                         <p className="text-xs text-primary mt-2">Appuyer pour modifier</p>
                       )}
                     </div>

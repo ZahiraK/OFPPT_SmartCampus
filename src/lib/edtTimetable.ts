@@ -81,6 +81,8 @@ export interface EdtBlock {
   salle: string;
   highlight?: boolean;
   formateurId?: string;
+  /** Complément saisi par le chef de pôle */
+  manual?: boolean;
 }
 
 export interface EdtMeta {
@@ -177,6 +179,23 @@ export function getCellValue(block: EdtBlock, row: EdtRowKind): string {
   return block.salle;
 }
 
+/** Fin de segment session sans franchir une colonne « pause » */
+function sessionSpanEnd(block: EdtBlock, fromCol: number): number {
+  let spanEnd = fromCol;
+  for (let c = fromCol; c <= block.endCol; c++) {
+    if (EDT_COLUMNS[c].type === 'break') continue;
+    spanEnd = c;
+    if (
+      c < block.endCol &&
+      c + 1 < EDT_COL_COUNT &&
+      EDT_COLUMNS[c + 1].type === 'break'
+    ) {
+      break;
+    }
+  }
+  return spanEnd;
+}
+
 /** Construit les segments d'une ligne (Module / Formateur / Salle) pour un jour */
 export function getDayRowSegments(day: number, blocks: EdtBlock[]): EdtSegment[] {
   const dayBlocks = blocks.filter((b) => b.day === day);
@@ -194,9 +213,9 @@ export function getDayRowSegments(day: number, blocks: EdtBlock[]): EdtSegment[]
 
     const block = dayBlocks.find((b) => b.startCol <= col && b.endCol >= col);
     if (block) {
-      const span = block.endCol - col + 1;
-      segments.push({ kind: 'block', block, colSpan: span });
-      col = block.endCol + 1;
+      const spanEnd = sessionSpanEnd(block, col);
+      segments.push({ kind: 'block', block, colSpan: spanEnd - col + 1 });
+      col = spanEnd + 1;
     } else {
       segments.push({ kind: 'empty' });
       col += 1;

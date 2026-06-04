@@ -19,6 +19,7 @@ import {
   getModuleCatalogItem,
 } from './constants';
 import { DEMO_GROUP_STAGIAIRES } from './demoStagiaires';
+import { digitalGroupeToGroupe, listDigitalGroupes } from './edtCatalog';
 import { computeModuleGradeFields } from './grades';
 import {
   loadStoredCours,
@@ -543,7 +544,17 @@ export function getDemoStagiaires(): StagiaireRef[] {
 }
 
 export function getDemoGroupesForPole(poleId: string): Groupe[] {
-  return DEMO_GROUPES.filter((g) => g.poleId === poleId);
+  if (poleId !== 'pole-digital') {
+    return DEMO_GROUPES.filter((g) => g.poleId === poleId);
+  }
+  const byId = new Map<string, Groupe>();
+  for (const g of DEMO_GROUPES.filter((g) => g.poleId === poleId)) {
+    byId.set(g.id, g);
+  }
+  for (const def of listDigitalGroupes()) {
+    byId.set(def.groupeId, digitalGroupeToGroupe(def));
+  }
+  return Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 }
 
 export function getDemoSessionsForWeek(): Session[] {

@@ -12,6 +12,7 @@ import {
   MapPin,
   Search,
   Users,
+  UserCog,
   Upload,
   UserX,
   Wrench,
@@ -70,6 +71,7 @@ const NAV_BY_ROLE: Record<Role, { to: string; label: string; icon: React.Element
   chefpole: [
     { to: '/chefpole/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
     { to: '/chefpole/edt', label: t.nav.edtGestion, icon: Calendar },
+    { to: '/chefpole/affectations', label: t.nav.affectations, icon: UserCog },
   ],
   gestionnaire: [
     { to: '/gestionnaire/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },

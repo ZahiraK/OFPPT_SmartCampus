@@ -9,9 +9,10 @@ import { Spinner } from '@/components/ui/Spinner';
 import { PresenceChecklist, type PresenceChecklistRow } from '@/components/shared/PresenceChecklist';
 import { recognizeFaceFromCamera } from '@/lib/faceRecognition';
 import {
-  getPresenceSessions,
+  getFormateurPresenceSessions,
   getStagiairesForSession,
 } from '@/lib/presenceSessions';
+import { useAuth } from '@/hooks/useAuth';
 import { SessionGroupPicker } from '@/components/formateur/SessionGroupPicker';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -23,13 +24,15 @@ interface StagRow extends PresenceChecklistRow {
 }
 
 export function PresenceSessionPage() {
-  const sessions = getPresenceSessions();
+  const { user } = useAuth();
+  const formateurId = user?.uid;
+  const sessions = getFormateurPresenceSessions(formateurId);
   const [selectedSession, setSelectedSession] = useState<Session | null>(
     () => sessions[0] ?? null
   );
   const [mode, setMode] = useState<'presentiel' | 'enligne'>('presentiel');
   const [rows, setRows] = useState<StagRow[]>(() =>
-    selectedSession ? getStagiairesForSession(selectedSession) : []
+    selectedSession ? getStagiairesForSession(selectedSession, formateurId) : []
   );
   const [stagiaireSearch, setStagiaireSearch] = useState('');
   const [scanning, setScanning] = useState(false);
@@ -38,7 +41,7 @@ export function PresenceSessionPage() {
 
   const handleSelectSession = (session: Session) => {
     setSelectedSession(session);
-    setRows(getStagiairesForSession(session));
+    setRows(getStagiairesForSession(session, formateurId));
     setLastDetected(null);
   };
 

@@ -1,3 +1,6 @@
+import { getAssignmentForGroupe } from '@/lib/chefPoleAssignments';
+import { MODULE_CATALOG } from '@/lib/constants';
+
 export interface StagiaireModule {
   id: string;
   classId: string;
@@ -23,7 +26,30 @@ const MODULES_BY_CLASS: Record<string, StagiaireModule[]> = {
 
 const DEFAULT_MODULE_ID = 'mod-react';
 
+const MODULE_COLORS = ['#2BAABC', '#6366f1', '#f59e0b', '#8b5cf6', '#10b981'];
+
+function modulesFromPoleAssignment(classId: string): StagiaireModule[] | null {
+  const assignment = getAssignmentForGroupe(classId);
+  if (!assignment?.moduleIds.length) return null;
+  const list = assignment.moduleIds
+    .map((id, i) => {
+      const m = MODULE_CATALOG.find((x) => x.id === id);
+      if (!m) return null;
+      return {
+        id: m.id,
+        classId,
+        name: m.name,
+        shortLabel: m.code,
+        color: MODULE_COLORS[i % MODULE_COLORS.length],
+      };
+    })
+    .filter((x): x is StagiaireModule => x !== null);
+  return list.length ? list : null;
+}
+
 export function getModulesForClass(classId: string): StagiaireModule[] {
+  const fromPole = modulesFromPoleAssignment(classId);
+  if (fromPole) return fromPole;
   return MODULES_BY_CLASS[classId] ?? MODULES_BY_CLASS['cls-dev101'];
 }
 

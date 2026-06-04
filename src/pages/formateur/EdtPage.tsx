@@ -1,43 +1,59 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { normalizePersonKey } from '@/lib/edtCatalog';
 import { PageBackButton } from '@/components/shared/PageBackButton';
 import { EdtWeekView } from '@/components/edt/EdtWeekView';
 import { EdtSessionEditModal } from '@/components/edt/EdtSessionEditModal';
 import { useAuth } from '@/hooks/useAuth';
+import { ensurePublishedEdtForDemoWeek } from '@/lib/edtDemoSeed';
 import {
-  getBlocksForFormateur,
+  getFormateurEdtClassViews,
   weekStartIso,
 } from '@/lib/edtScheduleService';
-import {
-  DEFAULT_EDT_META,
-  getEdtBlocksForWeek,
-  type EdtBlock,
-} from '@/lib/edtTimetable';
-import { normalizePersonKey } from '@/lib/edtCatalog';
+import type { EdtBlock } from '@/lib/edtTimetable';
+import { cn } from '@/lib/utils';
 
 export function FormateurEdtPage() {
   const { user } = useAuth();
   const [editBlock, setEditBlock] = useState<EdtBlock | null>(null);
+  const [weekStart, setWeekStart] = useState(() => weekStartIso(new Date()));
+  const [selectedGroupeId, setSelectedGroupeId] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const refresh = useCallback(() => setTick((n) => n + 1), []);
 
-  const weekStart = weekStartIso(new Date());
+  useEffect(() => {
+    ensurePublishedEdtForDemoWeek();
+    refresh();
+  }, [refresh]);
 
-  const blocks = useMemo(() => {
+  useEffect(() => {
+    const onUpdate = () => refresh();
+    window.addEventListener('cmc-edt-updated', onUpdate);
+    return () => window.removeEventListener('cmc-edt-updated', onUpdate);
+  }, [refresh]);
+
+  const classViews = useMemo(() => {
     void tick;
     if (!user) return [];
-    const imported = getBlocksForFormateur(user.uid, user.displayName, weekStart);
-    if (imported.length) return imported;
-    const key = normalizePersonKey(user.displayName);
-    return getEdtBlocksForWeek().filter(
-      (b) => normalizePersonKey(b.formateur).includes(key) || key.includes(normalizePersonKey(b.formateur))
-    );
+    return getFormateurEdtClassViews(user.uid, user.displayName, weekStart);
   }, [user, weekStart, tick]);
 
+  useEffect(() => {
+    if (classViews.length === 0) {
+      setSelectedGroupeId(null);
+      return;
+    }
+    if (!selectedGroupeId || !classViews.some((v) => v.groupeId === selectedGroupeId)) {
+      setSelectedGroupeId(classViews[0].groupeId);
+    }
+  }, [classViews, selectedGroupeId]);
+
+  const activeView = classViews.find((v) => v.groupeId === selectedGroupeId) ?? classViews[0];
+
   const editableIds = useMemo(() => {
-    if (!user) return new Set<string>();
+    if (!user || !activeView) return new Set<string>();
     const key = normalizePersonKey(user.displayName);
     return new Set(
-      blocks
+      activeView.blocks
         .filter(
           (b) =>
             b.formateurId === user.uid ||
@@ -46,30 +62,67 @@ export function FormateurEdtPage() {
         )
         .map((b) => b.id)
     );
-  }, [blocks, user]);
-
-  const meta = {
-    ...DEFAULT_EDT_META,
-    title: 'EMPLOI DU TEMPS FORMATEUR',
-    groupe: user?.displayName ?? '—',
-  };
+  }, [activeView, user]);
 
   return (
     <div className="space-y-4">
       <PageBackButton fallbackTo="/formateur/dashboard" className="mb-0" />
       <h1 className="text-xl font-bold text-neutral-800">Mon emploi du temps</h1>
       <p className="text-sm text-neutral-500 print:hidden">
-        Cliquez sur une de vos séances pour la modifier (vérification des conflits groupe, salle et
-        créneau).
+        Même affichage que pour les stagiaires (par classe). Cliquez sur une de vos séances pour la
+        modifier.
       </p>
 
-      <EdtWeekView
-        blocks={blocks}
-        meta={meta}
-        editableBlockIds={editableIds}
-        onEditBlock={(b) => editableIds.has(b.id) && setEditBlock(b)}
-        emptyMessage="Aucun emploi publié pour cette semaine. Le chef de pôle doit importer le CSV."
-      />
+      {classViews.length > 1 && (
+        <div className="flex flex-wrap gap-2 print:hidden">
+          {classViews.map((v) => (
+            <button
+              key={v.groupeId}
+              type="button"
+              onClick={() => setSelectedGroupeId(v.groupeId)}
+              className={cn(
+                'px-3 py-1.5 rounded-lg text-sm font-semibold border transition-colors',
+                v.groupeId === activeView?.groupeId
+                  ? 'bg-primary-400 text-white border-primary-400'
+                  : 'bg-white text-neutral-700 border-neutral-200 hover:border-primary-300'
+              )}
+            >
+              {v.groupeCode}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {activeView ? (
+        <EdtWeekView
+          blocks={activeView.blocks}
+          meta={activeView.meta}
+          weekStartDate={weekStart}
+          onWeekChange={setWeekStart}
+          showEditChrome={false}
+          editableBlockIds={editableIds}
+          onEditBlock={(b) => editableIds.has(b.id) && setEditBlock(b)}
+          emptyMessage="Aucune séance publiée pour cette classe cette semaine."
+        />
+      ) : (
+        <EdtWeekView
+          blocks={[]}
+          meta={{
+            institution: 'OFPPT CMC TTA',
+            title: 'EMPLOI DU TEMPS PAR GROUPE COURS DU JOUR',
+            anneeFormation: '2025/2026',
+            groupe: '—',
+            masseHoraire: '—',
+            annee: '2',
+            niveau: '',
+            modeFormation: 'Cours du jour',
+          }}
+          weekStartDate={weekStart}
+          onWeekChange={setWeekStart}
+          showEditChrome={false}
+          emptyMessage="Aucun emploi publié pour cette semaine. Le chef de pôle doit publier l'EDT de votre pôle."
+        />
+      )}
 
       <EdtSessionEditModal
         block={editBlock}
