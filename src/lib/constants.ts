@@ -17,7 +17,7 @@ export const DEMO_CREDENTIALS_CMC: Record<
   stagiaire: {
     email: 'youssef.elamrani@cmc.ma',
     password: 'demo123',
-    name: 'Youssef El Amrani',
+    name: 'Youssef El Amrani (Groupe Digital 1)',
   },
   formateur: {
     email: 'karim.bennani@cmc.ma',

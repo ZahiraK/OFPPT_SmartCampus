@@ -17,6 +17,14 @@ service cloud.firestore {
       return isSignedIn() && userDoc().role in ['admin', 'chefpole', 'gestionnaire'];
     }
 
+    function isGestionnaire() {
+      return isSignedIn() && userDoc().role == 'gestionnaire';
+    }
+
+    function isStaffAdmin() {
+      return isSignedIn() && userDoc().role in ['admin', 'chefpole'];
+    }
+
     match /users/{userId} {
       allow read: if isSignedIn() && request.auth.uid == userId;
       allow write: if isAdmin();
@@ -38,13 +46,17 @@ service cloud.firestore {
       allow read: if isSignedIn() && (
         resource.data.stagiaireId == request.auth.uid
         || isFormateur()
-        || isAdmin()
+        || isStaffAdmin()
+        || (isGestionnaire() && resource.data.type == 'Attestation')
       );
-      allow update: if isAdmin()
+      allow update: if isStaffAdmin()
+        || (isGestionnaire()
+          && resource.data.type == 'Attestation'
+          && resource.data.gradeReclamation == null)
         || (isFormateur()
           && resource.data.formateurId == request.auth.uid
           && resource.data.gradeReclamation != null);
-      allow delete: if isAdmin();
+      allow delete: if isStaffAdmin();
     }
 
     match /cours/{fileId} {

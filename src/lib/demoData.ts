@@ -18,6 +18,8 @@ import {
   DEMO_MODULE,
   getModuleCatalogItem,
 } from './constants';
+import { DEMO_GROUP_STAGIAIRES } from './demoStagiaires';
+import { digitalGroupeToGroupe, listDigitalGroupes } from './edtCatalog';
 import { computeModuleGradeFields } from './grades';
 import {
   loadStoredCours,
@@ -25,6 +27,7 @@ import {
   loadStoredGrades,
   reviveDates,
 } from './demoStorage';
+import { loadStoredEdtSessions } from './edtStorage';
 import { loadStoredEvenements } from './evenementsService';
 
 const now = new Date();
@@ -151,14 +154,15 @@ const demandes: Demande[] = [
   {
     id: 'd1',
     stagiaireId: 'stag-001',
+    stagiaireName: 'Amina Benjelloun',
     type: 'Attestation',
-    message: "Demande d'attestation de scolarité",
-    status: 'processing',
-    createdAt: new Date(now.getTime() - 3 * 86400000),
+    message: "Demande d'attestation de scolarité pour l'année 2025-2026.",
+    status: 'pending',
+    createdAt: new Date(now.getTime() - 2 * 86400000),
   },
   {
     id: 'd2',
-    stagiaireId: 'stag-001',
+    stagiaireId: 'stag-004',
     stagiaireName: 'Youssef El Amrani',
     type: 'Réclamation',
     message:
@@ -171,7 +175,7 @@ const demandes: Demande[] = [
     groupeId: DEMO_GROUPE_ID,
     poleId: 'pole-digital',
     gradeReclamation: {
-      gradeId: 'stag-001_M205_a2',
+      gradeId: 'stag-004_M205_a2',
       moduleCode: 'M205',
       moduleName: 'Développement Web Full Stack',
       academicYear: '2025-2026',
@@ -188,6 +192,11 @@ const demandes: Demande[] = [
     },
   },
 ];
+
+// CEF par stagiaire (données jury)
+const CEF: Record<string, string> = Object.fromEntries(
+  DEMO_GROUP_STAGIAIRES.map((s) => [s.id, s.cef])
+);
 
 const lostItems: LostItem[] = [
   {
@@ -343,7 +352,7 @@ function buildModuleGrade(
 const moduleGrades: ModuleGrade[] = [
   buildModuleGrade({
     id: 'stag-001_M101_a1',
-    cef: '2005122400210',
+    cef: CEF['stag-001'],
     stagiaireId: 'stag-001',
     moduleId: 'mod-m101',
     moduleCode: 'M101',
@@ -361,9 +370,9 @@ const moduleGrades: ModuleGrade[] = [
     updatedAt: new Date(now.getTime() - 200 * 86400000),
   }),
   buildModuleGrade({
-    id: 'stag-001_M205_a2',
-    cef: '2005122400210',
-    stagiaireId: 'stag-001',
+    id: 'stag-004_M205_a2',
+    cef: CEF['stag-004'],
+    stagiaireId: 'stag-004',
     moduleId: DEMO_MODULE.id,
     moduleCode: DEMO_MODULE.code,
     moduleName: DEMO_MODULE.name,
@@ -371,16 +380,16 @@ const moduleGrades: ModuleGrade[] = [
     academicYear: ACADEMIC_YEAR,
     groupeId: DEMO_GROUPE_ID,
     poleId: 'pole-digital',
-    cc1: 20,
-    cc2: 16,
-    cc3: 17,
-    efm: 36.5,
+    cc1: 14,
+    cc2: 11,
+    cc3: 13,
+    efm: 32,
     published: true,
     formateurId: 'form-001',
   }),
   buildModuleGrade({
     id: 'stag-001_M203_a2',
-    cef: '2005122400210',
+    cef: CEF['stag-001'],
     stagiaireId: 'stag-001',
     moduleId: 'mod-m203',
     moduleCode: 'M203',
@@ -399,7 +408,7 @@ const moduleGrades: ModuleGrade[] = [
   }),
   buildModuleGrade({
     id: 'stag-001_M207_a2',
-    cef: '2005122400210',
+    cef: CEF['stag-001'],
     stagiaireId: 'stag-001',
     moduleId: 'mod-m207',
     moduleCode: 'M207',
@@ -418,7 +427,7 @@ const moduleGrades: ModuleGrade[] = [
   }),
   buildModuleGrade({
     id: 'stag-002_M205_a2',
-    cef: '2004081300375',
+    cef: CEF['stag-002'],
     stagiaireId: 'stag-002',
     moduleId: DEMO_MODULE.id,
     moduleCode: DEMO_MODULE.code,
@@ -494,56 +503,7 @@ const DEMO_GROUPES: Groupe[] = [
   },
 ];
 
-const STAGIAIRES: StagiaireRef[] = [
-  {
-    id: 'stag-001',
-    cef: '2005122400210',
-    nom: 'EL AMRANI',
-    prenom: 'YOUSSEF',
-    name: 'Youssef El Amrani',
-    groupeId: DEMO_GROUPE_ID,
-    poleId: 'pole-digital',
-    anneeFormation: 2,
-    absences: 2,
-    justified: 1,
-  },
-  {
-    id: 'stag-002',
-    cef: '2004081300375',
-    nom: 'HADDOU',
-    prenom: 'MOHAMED',
-    name: 'Sara Idrissi',
-    groupeId: DEMO_GROUPE_ID,
-    poleId: 'pole-digital',
-    anneeFormation: 1,
-    absences: 0,
-    justified: 0,
-  },
-  {
-    id: 'stag-003',
-    cef: '2007032100116',
-    nom: 'EL QOTOR',
-    prenom: 'INSSAF',
-    name: 'Omar Benjelloun',
-    groupeId: DEMO_GROUPE_ID,
-    poleId: 'pole-digital',
-    anneeFormation: 2,
-    absences: 5,
-    justified: 2,
-  },
-  {
-    id: 'stag-004',
-    cef: '2006110600190',
-    nom: 'RHATAY',
-    prenom: 'MALAK',
-    name: 'Nadia Alaoui',
-    groupeId: DEMO_GROUPE_ID,
-    poleId: 'pole-digital',
-    anneeFormation: 2,
-    absences: 1,
-    justified: 1,
-  },
-];
+const STAGIAIRES: StagiaireRef[] = DEMO_GROUP_STAGIAIRES;
 
 function mergeByKey<T extends { id?: string }>(
   base: T[],
@@ -590,6 +550,10 @@ export function getDemoCollection<T>(name: string): T[] {
     const stored = reviveDates<Evenement>(loadStoredEvenements(), ['date']);
     return mergeByKey(evenements, stored, (e) => e.id) as T[];
   }
+  if (name === COLLECTIONS.sessions) {
+    const stored = reviveDates<Session>(loadStoredEdtSessions(), ['dateTime']);
+    if (stored.length) return mergeByKey(sessions, stored, (s) => s.id) as T[];
+  }
   return (DEMO_MAP[name] ?? []) as T[];
 }
 
@@ -598,7 +562,17 @@ export function getDemoStagiaires(): StagiaireRef[] {
 }
 
 export function getDemoGroupesForPole(poleId: string): Groupe[] {
-  return DEMO_GROUPES.filter((g) => g.poleId === poleId);
+  if (poleId !== 'pole-digital') {
+    return DEMO_GROUPES.filter((g) => g.poleId === poleId);
+  }
+  const byId = new Map<string, Groupe>();
+  for (const g of DEMO_GROUPES.filter((g) => g.poleId === poleId)) {
+    byId.set(g.id, g);
+  }
+  for (const def of listDigitalGroupes()) {
+    byId.set(def.groupeId, digitalGroupeToGroupe(def));
+  }
+  return Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 }
 
 export function getDemoSessionsForWeek(): Session[] {

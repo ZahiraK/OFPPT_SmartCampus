@@ -1,11 +1,21 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { useNotifications } from '@/hooks/useNotifications';
 import { cn } from '@/lib/utils';
 
 export function NotifBell() {
+  const navigate = useNavigate();
   const { notifications, unreadCount, markRead, markAllRead } = useNotifications();
   const [open, setOpen] = useState(false);
+
+  const handleNotifClick = (id: string, linkTo?: string) => {
+    markRead(id);
+    if (linkTo) {
+      setOpen(false);
+      navigate(linkTo);
+    }
+  };
 
   return (
     <div className="relative">
@@ -36,19 +46,30 @@ export function NotifBell() {
               </button>
             </div>
             <ul className="max-h-72 overflow-y-auto">
-              {notifications.map((n) => (
-                <li
-                  key={n.id}
-                  onClick={() => markRead(n.id)}
-                  className={cn(
-                    'px-4 py-3 border-b border-neutral-50 cursor-pointer hover:bg-neutral-50',
-                    !n.read && 'bg-primary-50/30'
-                  )}
-                >
-                  <p className="text-sm font-medium text-neutral-800">{n.title}</p>
-                  <p className="text-xs text-neutral-500 mt-0.5">{n.message}</p>
+              {notifications.length === 0 ? (
+                <li className="px-4 py-6 text-center text-sm text-neutral-500">
+                  Aucune notification
                 </li>
-              ))}
+              ) : (
+                notifications.map((n) => (
+                  <li
+                    key={n.id}
+                    onClick={() => handleNotifClick(n.id, n.linkTo)}
+                    className={cn(
+                      'px-4 py-3 border-b border-neutral-50 cursor-pointer hover:bg-neutral-50',
+                      !n.read && 'bg-primary-50/30'
+                    )}
+                  >
+                    <p className="text-sm font-medium text-neutral-800">{n.title}</p>
+                    <p className="text-xs text-neutral-500 mt-0.5">{n.message}</p>
+                    {n.linkTo && (
+                      <p className="text-[10px] text-primary-500 mt-1 font-medium">
+                        Ouvrir →
+                      </p>
+                    )}
+                  </li>
+                ))
+              )}
             </ul>
           </div>
         </>

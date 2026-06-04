@@ -4,6 +4,7 @@ import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { ScrollToTop } from '@/components/shared/ScrollToTop';
 import { useEstablishmentThemeSync } from '@/hooks/useEstablishmentId';
+import { useChefSundayEdtReminder } from '@/hooks/useChefSundayEdtReminder';
 import type { Role } from '@/types';
 import { useAuthStore } from '@/store/authStore';
 
@@ -15,6 +16,8 @@ export function AppShell({ role }: AppShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const user = useAuthStore((s) => s.user);
   useEstablishmentThemeSync();
+
+  useChefSundayEdtReminder(role === 'chefpole');
 
   if (!user) return null;
 

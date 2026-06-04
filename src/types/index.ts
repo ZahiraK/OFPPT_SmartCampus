@@ -115,6 +115,8 @@ export interface Demande {
   status: 'pending' | 'processing' | 'closed' | 'rejected';
   adminReply?: string;
   formateurReply?: string;
+  /** Réponse du gestionnaire (attestations, scolarité) */
+  gestionnaireReply?: string;
   createdAt: Date;
   /** Formateur ayant publié la note contestée */
   formateurId?: string;
@@ -237,4 +239,60 @@ export interface Evenement {
   description: string;
   /** Lieu ou salle (optionnel) */
   location?: string;
+}
+
+/** Codes filières Digital pour import EDT (chef de pôle) */
+export type DigitalFiliereCode = 'ID' | 'DEV' | 'DD';
+
+/** Ligne du modèle CSV emploi du temps */
+export interface EdtCsvRow {
+  filiereCode: DigitalFiliereCode;
+  groupeCode: string;
+  jour: string;
+  creneau: string;
+  module: string;
+  formateur: string;
+  /** Optionnel — prioritaire pour relier la séance au compte formateur */
+  formateurEmail?: string;
+  salle: string;
+  type?: SessionType;
+}
+
+export interface EdtScheduleBlock {
+  id: string;
+  day: number;
+  startCol: number;
+  endCol: number;
+  module: string;
+  formateur: string;
+  salle: string;
+  highlight?: boolean;
+  formateurId?: string;
+  /** Ajout ou correction manuelle par le chef de pôle (après import) */
+  manual?: boolean;
+}
+
+export type EdtScheduleStatus = 'draft' | 'published';
+
+/** Emploi du temps hebdomadaire d'une classe (brouillon ou publié par le chef de pôle) */
+export interface EdtScheduleRecord {
+  id: string;
+  poleId: string;
+  filiereCode: DigitalFiliereCode;
+  groupeId: string;
+  groupeCode: string;
+  weekStart: string;
+  blocks: EdtScheduleBlock[];
+  meta: {
+    groupe: string;
+    annee?: '1' | '2';
+    masseHoraire?: string;
+  };
+  /** Absent sur d'anciennes données : considéré publié */
+  status?: EdtScheduleStatus;
+  importedAt: Date;
+  importedBy: string;
+  updatedAt: Date;
+  publishedAt?: Date;
+  publishedBy?: string;
 }

@@ -1,8 +1,15 @@
 import * as XLSX from 'xlsx';
 import { labelAnneeFormation, type ReleveExportMeta } from '@/lib/academicYear';
-import { parseCcInput } from '@/lib/grades';
+import { computeModuleGradeFields, parseCcInput } from '@/lib/grades';
+import { hasGradeInput, normalizeModuleGrade } from '@/lib/moduleGrades';
 import { moduleGradeStatus } from '@/lib/stagiaireGrades';
 import type { ModuleGrade, StagiaireRef } from '@/types';
+import {
+  buildJuryDemoDevowfsMatrix,
+  buildJuryDemoEtatMatrix,
+  DEMO_JURY_GRADES_BY_CEF,
+  DEMO_GROUP_STAGIAIRES,
+} from '@/lib/demoStagiaires';
 
 export type { ReleveExportMeta };
 
@@ -36,6 +43,19 @@ export interface ImportGradesResult {
 }
 
 export type OfpptImportFormat = 'etat' | 'devowfs' | 'generic';
+
+/** Colonnes export « Etat » OFPPT (application notes) */
+export const OFPPT_ETAT_HEADERS = [
+  'Cef',
+  'Nom & Prénom',
+  'Cin',
+  'Note CC1/20',
+  'Note CC2/20',
+  'Note CC3/20',
+  'Note EFM /40',
+  'Moyenne Contrôles',
+  'Moyenne Module',
+] as const;
 
 export interface ParseGradesExcelResult {
   rows: ImportGradeRow[];
@@ -142,9 +162,22 @@ export function rosterSortOrder(a: StagiaireRef, b: StagiaireRef): number {
   return a.cef.localeCompare(b.cef);
 }
 
+function stagiaireNameKey(s: StagiaireRef): string {
+  return normalizePersonName(`${s.nom} ${s.prenom}`);
+}
+
+function importRowNameKey(row: ImportGradeRow): string | null {
+  if (row.nomComplet?.trim()) return normalizePersonName(row.nomComplet);
+  if (row.nom?.trim() && row.prenom?.trim()) {
+    return normalizePersonName(`${row.nom} ${row.prenom}`);
+  }
+  if (row.nom?.trim()) return normalizePersonName(row.nom);
+  return null;
+}
+
 /**
- * Fichier Etat OFPPT : chaque ligne de notes = un stagiaire du groupe,
- * dans le même ordre (nom, prénom) que la liste exportée par l’autre application.
+ * Fichier Etat OFPPT (Cef, Nom & Prénom, Cin, CC1–CC3, EFM, moyennes) :
+ * appariement CEF → nom → ordre des lignes.
  */
 function mergeEtatImportIntoRows(
   stagiaires: StagiaireRef[],
@@ -156,8 +189,15 @@ function mergeEtatImportIntoRows(
   const next = { ...prev };
   const matchedStagiaireIds: string[] = [];
   let cefMatchedCount = 0;
+  let nameMatchedCount = 0;
   let positionMatchedCount = 0;
   const usedLine = new Set<number>();
+
+  const applyLine = (s: StagiaireRef, lineIdx: number) => {
+    next[s.id] = importRowToGradeRowState(gradeRows[lineIdx]);
+    matchedStagiaireIds.push(s.id);
+    usedLine.add(lineIdx);
+  };
 
   for (const s of roster) {
     const cef = normalizeCef(s.cef);
@@ -165,35 +205,50 @@ function mergeEtatImportIntoRows(
       (row, i) => !usedLine.has(i) && cef && normalizeCef(row.cef) === cef
     );
     if (lineIdx >= 0) {
-      next[s.id] = importRowToGradeRowState(gradeRows[lineIdx]);
-      matchedStagiaireIds.push(s.id);
-      usedLine.add(lineIdx);
+      applyLine(s, lineIdx);
       cefMatchedCount++;
     }
   }
 
-  const rosterLeft = roster.filter((s) => !matchedStagiaireIds.includes(s.id));
-  const linesLeft = gradeRows
+  let rosterLeft = roster.filter((s) => !matchedStagiaireIds.includes(s.id));
+  let linesLeft = gradeRows
+    .map((row, i) => ({ row, i }))
+    .filter(({ i }) => !usedLine.has(i));
+
+  for (const s of rosterLeft) {
+    const key = stagiaireNameKey(s);
+    const lineIdx = linesLeft.findIndex(
+      ({ row, i }) => !usedLine.has(i) && importRowNameKey(row) === key
+    );
+    if (lineIdx >= 0) {
+      applyLine(s, linesLeft[lineIdx].i);
+      nameMatchedCount++;
+    }
+  }
+
+  rosterLeft = roster.filter((s) => !matchedStagiaireIds.includes(s.id));
+  linesLeft = gradeRows
     .map((row, i) => ({ row, i }))
     .filter(({ i }) => !usedLine.has(i));
 
   for (let p = 0; p < Math.min(linesLeft.length, rosterLeft.length); p++) {
-    const s = rosterLeft[p];
-    const { row, i } = linesLeft[p];
-    next[s.id] = importRowToGradeRowState(row);
-    matchedStagiaireIds.push(s.id);
-    usedLine.add(i);
+    applyLine(rosterLeft[p], linesLeft[p].i);
     positionMatchedCount++;
   }
 
+  const strategies = [cefMatchedCount > 0, nameMatchedCount > 0, positionMatchedCount > 0].filter(
+    Boolean
+  ).length;
   const matchStrategy: ImportMatchStrategy =
-    cefMatchedCount > 0 && positionMatchedCount > 0
+    strategies > 1
       ? 'mixed'
       : cefMatchedCount > 0
         ? 'cef'
-        : positionMatchedCount > 0
-          ? 'position'
-          : 'none';
+        : nameMatchedCount > 0
+          ? 'name'
+          : positionMatchedCount > 0
+            ? 'position'
+            : 'none';
 
   return {
     rows: next,
@@ -207,7 +262,7 @@ function mergeEtatImportIntoRows(
         .map((s) => s.id),
       matchStrategy,
       cefMatchedCount,
-      nameMatchedCount: 0,
+      nameMatchedCount,
       positionMatchedCount,
     },
   };
@@ -223,6 +278,12 @@ function importRowFromSheet(
       ? normalizeCef(cellStr(sheet[XLSX.utils.encode_cell({ r, c: map.cef })]?.v))
       : '';
   if (cef.toLowerCase() === 'cef') return null;
+
+  const nomCompletEarly =
+    map.nomComplet !== undefined
+      ? cellStr(sheet[XLSX.utils.encode_cell({ r, c: map.nomComplet })]?.v)
+      : '';
+  if (nomCompletEarly && /^nom\s*[&et]?\s*pr[eé]nom/i.test(nomCompletEarly)) return null;
 
   const cc1 =
     map.cc1 !== undefined
@@ -278,12 +339,297 @@ function importRowFromSheet(
   };
 }
 
+function importRowFromCells(cells: unknown[], map: Record<string, number>): ImportGradeRow | null {
+  const cef = map.cef !== undefined ? normalizeCef(cellStr(cells[map.cef])) : '';
+  if (cef.toLowerCase() === 'cef') return null;
+
+  const cc1 =
+    map.cc1 !== undefined ? parseCcCell(cells[map.cc1]) : { value: null as number | null };
+  const cc2 =
+    map.cc2 !== undefined ? parseCcCell(cells[map.cc2]) : { value: null as number | null };
+  const cc3 =
+    map.cc3 !== undefined ? parseCcCell(cells[map.cc3]) : { value: null as number | null };
+  const efmCell =
+    map.efm !== undefined ? parseCcCell(cells[map.efm]) : { value: null as number | null };
+  const efm = efmCell.value;
+
+  const hasNote =
+    cc1.value !== null ||
+    cc2.value !== null ||
+    cc3.value !== null ||
+    cc1.absent ||
+    cc2.absent ||
+    cc3.absent ||
+    efmCell.absent ||
+    efm !== null;
+  if (!hasNote && !cef) return null;
+
+  return {
+    cef,
+    nomComplet:
+      map.nomComplet !== undefined ? cellStr(cells[map.nomComplet]) : undefined,
+    nom: map.nom !== undefined ? cellStr(cells[map.nom]) : undefined,
+    prenom: map.prenom !== undefined ? cellStr(cells[map.prenom]) : undefined,
+    cc1: cc1.value,
+    cc2: cc2.value,
+    cc3: cc3.value,
+    efm,
+    cc1Absent: cc1.absent,
+    cc2Absent: cc2.absent,
+    cc3Absent: cc3.absent,
+    efmAbsent: efmCell.absent,
+  };
+}
+
+function findHeaderRowMatrix(matrix: unknown[][]): { row: number; map: Record<string, number> } {
+  const maxScan = Math.min(matrix.length, 25);
+  for (let r = 0; r < maxScan; r++) {
+    const map: Record<string, number> = {};
+    const row = matrix[r] ?? [];
+    for (let c = 0; c < row.length; c++) {
+      const label = cellStr(row[c]);
+      if (!label) continue;
+      const key = mapHeaderLabel(label);
+      if (key) map[key] = c;
+    }
+    const hasNotesCols =
+      map.cc1 !== undefined ||
+      map.cc2 !== undefined ||
+      map.cc3 !== undefined ||
+      map.efm !== undefined;
+    const hasIdentity =
+      map.cef !== undefined || map.nom !== undefined || map.nomComplet !== undefined;
+    if (hasNotesCols && hasIdentity) {
+      return { row: r, map };
+    }
+  }
+  return { row: 0, map: {} };
+}
+
+/** Parse une grille (CSV ou feuille convertie) au format Etat OFPPT */
+export function parseGradesFromMatrix(matrix: unknown[][]): ParseGradesExcelResult {
+  const { row: headerRow, map } = findHeaderRowMatrix(matrix);
+  const hasNotesCols =
+    map.cc1 !== undefined ||
+    map.cc2 !== undefined ||
+    map.cc3 !== undefined ||
+    map.efm !== undefined;
+  if (!hasNotesCols) {
+    return { rows: [], format: 'etat' };
+  }
+
+  const rows: ImportGradeRow[] = [];
+  for (let r = headerRow + 1; r < matrix.length; r++) {
+    const parsed = importRowFromCells(matrix[r] ?? [], map);
+    if (parsed) rows.push(parsed);
+  }
+
+  const format = inferFormat('Etat', map);
+  return {
+    rows,
+    format: rows.length > 0 ? format : 'etat',
+  };
+}
+
+function csvToMatrix(text: string): unknown[][] {
+  const normalized = text.replace(/^\uFEFF/, '');
+  return normalized
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const sep = line.includes(';') ? ';' : ',';
+      return line.split(sep).map((c) => c.replace(/^"|"$/g, '').trim());
+    });
+}
+
+export function parseGradesCsvText(text: string): ParseGradesExcelResult {
+  return parseGradesFromMatrix(csvToMatrix(text));
+}
+
+export async function parseGradesFile(file: File): Promise<ParseGradesExcelResult> {
+  const name = file.name.toLowerCase();
+  if (name.endsWith('.csv')) {
+    return parseGradesCsvText(await file.text());
+  }
+  return parseEtatExcel(file);
+}
+
+/** Modèle vide aligné sur DEVOWFS201-M205 (saisie OFPPT) */
+export const GRADES_TEMPLATE_HEADERS = [
+  'CEF',
+  'Nom ',
+  'Prénom',
+  'CC1',
+  'CC2',
+  'CC3',
+  'EFM',
+] as const;
+
+const DEMO_GRADE_VALUES = DEMO_JURY_GRADES_BY_CEF;
+
+export function buildGradesTemplateMatrix(
+  stagiaires: StagiaireRef[],
+  options?: { fillDemo?: boolean }
+): string[][] {
+  const dataRows = [...stagiaires].sort(rosterSortOrder).map((s) => {
+    const demo = options?.fillDemo ? DEMO_GRADE_VALUES[normalizeCef(s.cef)] : undefined;
+    return [
+      s.cef,
+      s.nom,
+      s.prenom,
+      demo?.[0] ?? '',
+      demo?.[1] ?? '',
+      demo?.[2] ?? '',
+      demo?.[3] ?? '',
+    ];
+  });
+  return [[...GRADES_TEMPLATE_HEADERS], ...dataRows];
+}
+
+function matrixToCsv(matrix: string[][]): string {
+  return matrix
+    .map((row) =>
+      row
+        .map((cell) => {
+          const v = String(cell);
+          if (v.includes(';') || v.includes('"') || v.includes('\n')) {
+            return `"${v.replace(/"/g, '""')}"`;
+          }
+          return v;
+        })
+        .join(';')
+    )
+    .join('\r\n');
+}
+
+export function downloadGradesCsvTemplate(
+  stagiaires: StagiaireRef[],
+  moduleCode: string,
+  options?: { fillDemo?: boolean }
+): void {
+  const matrix = buildGradesTemplateMatrix(stagiaires, options);
+  const blob = new Blob(['\ufeff', matrixToCsv(matrix)], {
+    type: 'text/csv;charset=utf-8',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = options?.fillDemo
+    ? `demo-notes-${moduleCode}.csv`
+    : `modele-notes-${moduleCode}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+const GRADES_EXCEL_COL_WIDTHS = [
+  { wch: 16 },
+  { wch: 14 },
+  { wch: 12 },
+  { wch: 12 },
+  { wch: 12 },
+  { wch: 12 },
+  { wch: 14 },
+];
+
+const ETAT_EXCEL_COL_WIDTHS = [
+  { wch: 16 },
+  { wch: 24 },
+  { wch: 14 },
+  { wch: 12 },
+  { wch: 12 },
+  { wch: 12 },
+  { wch: 14 },
+  { wch: 18 },
+  { wch: 16 },
+];
+
+export function writeGradesMatrixToExcel(
+  matrix: string[][],
+  filename: string,
+  sheetName = 'Etat',
+  colWidths = GRADES_EXCEL_COL_WIDTHS
+): void {
+  const ws = XLSX.utils.aoa_to_sheet(matrix);
+  ws['!cols'] = colWidths;
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, sheetName);
+  XLSX.writeFile(wb, filename);
+}
+
+/** Modèle Excel vide ou rempli (démo) pour le groupe sélectionné */
+export function downloadGradesExcelTemplate(
+  stagiaires: StagiaireRef[],
+  moduleCode: string,
+  options?: { fillDemo?: boolean }
+): void {
+  writeGradesMatrixToExcel(
+    buildGradesTemplateMatrix(stagiaires, options),
+    options?.fillDemo ? `demo-notes-${moduleCode}.xlsx` : `modele-notes-${moduleCode}.xlsx`,
+    `DEVOWFS201-${moduleCode}`
+  );
+}
+
+function juryEtatMoyennes(): { moyenneControles: number; moyenneModule: number }[] {
+  const sorted = [...DEMO_GROUP_STAGIAIRES].sort(rosterSortOrder);
+  return sorted.map((s) => {
+    const [cc1s, cc2s, cc3s, efms] =
+      DEMO_JURY_GRADES_BY_CEF[normalizeCef(s.cef)] ?? ['', '', '', ''];
+    const cc1Absent = parseCcInput(cc1s) === 'absent';
+    const cc2Absent = parseCcInput(cc2s) === 'absent';
+    const cc3Absent = parseCcInput(cc3s) === 'absent';
+    const cc1 = parseCcInput(cc1s);
+    const cc2 = parseCcInput(cc2s);
+    const cc3 = parseCcInput(cc3s);
+    const efm = parseCcInput(efms);
+    const fields = computeModuleGradeFields(
+      cc1 === 'absent' || cc1 === null ? null : cc1,
+      cc2 === 'absent' || cc2 === null ? null : cc2,
+      cc3 === 'absent' || cc3 === null ? null : cc3,
+      efm === 'absent' || efm === null ? null : efm,
+      cc1Absent,
+      cc2Absent,
+      cc3Absent,
+      false
+    );
+    return {
+      moyenneControles: fields.moyenneControles ?? 0,
+      moyenneModule: fields.moyenneModule ?? 0,
+    };
+  });
+}
+
+/** Saisie DEVOWFS — format hackathon, CEF + notes (recommandé jury) */
+export function downloadJuryDemoDevowfsExcel(moduleCode = 'M205'): void {
+  writeGradesMatrixToExcel(
+    buildJuryDemoDevowfsMatrix(),
+    `DEVOWFS201-${moduleCode}-groupe-digital-1.xlsx`,
+    `DEVOWFS201-${moduleCode}`
+  );
+}
+
+/** Export Etat OFPPT — sans CEF, import par ordre des lignes */
+export function downloadJuryDemoEtatExcel(moduleCode = 'M205'): void {
+  writeGradesMatrixToExcel(
+    buildJuryDemoEtatMatrix(juryEtatMoyennes()),
+    `Etat-${moduleCode}-groupe-digital-1.xlsx`,
+    'Sheet1'
+  );
+}
+
+/** @deprecated Utiliser downloadJuryDemoDevowfsExcel */
+export function downloadJuryDemoExcel(moduleCode = 'M205'): void {
+  downloadJuryDemoDevowfsExcel(moduleCode);
+}
+
 function isEtatHeaderMap(map: Record<string, number>): boolean {
   return map.nomComplet !== undefined || (map.cef !== undefined && map.cc1 !== undefined);
 }
 
 function inferFormat(sheetName: string, map: Record<string, number>): OfpptImportFormat {
+  if (/devowfs/i.test(sheetName)) return 'devowfs';
   if (/etat/i.test(sheetName) || isEtatHeaderMap(map)) return 'etat';
+  if (map.cef !== undefined && map.nom !== undefined && map.cc1 !== undefined) return 'devowfs';
   return 'generic';
 }
 
@@ -329,7 +675,7 @@ export async function parseEtatExcel(file: File): Promise<ParseGradesExcelResult
 }
 
 export async function parseGradesExcel(file: File): Promise<ParseGradesExcelResult> {
-  return parseEtatExcel(file);
+  return parseGradesFile(file);
 }
 
 function fieldToDisplay(
@@ -367,31 +713,51 @@ export function mergeImportIntoRows(
   return mergeEtatImportIntoRows(stagiaires, imported, prev);
 }
 
+export function buildEtatExportMatrix(
+  grades: ModuleGrade[],
+  stagiaires: StagiaireRef[]
+): string[][] {
+  const byId = new Map(stagiaires.map((s) => [s.id, s]));
+  const sorted = [...grades]
+    .filter((g) => hasGradeInput(normalizeModuleGrade(g)))
+    .sort((a, b) => {
+      const sa = byId.get(a.stagiaireId);
+      const sb = byId.get(b.stagiaireId);
+      if (!sa || !sb) return 0;
+      return rosterSortOrder(sa, sb);
+    });
+
+  const dataRows = sorted.map((g) => {
+    const s = byId.get(g.stagiaireId);
+    const nomComplet = s ? `${s.nom} ${s.prenom}`.trim() : '';
+    const cc = (v: number | null, absent?: boolean) =>
+      absent ? 'Absent' : v !== null ? String(v) : '';
+    return [
+      g.cef,
+      nomComplet,
+      s?.cin ?? '',
+      cc(g.cc1, g.cc1Absent),
+      cc(g.cc2, g.cc2Absent),
+      cc(g.cc3, g.cc3Absent),
+      cc(g.efm, g.efmAbsent),
+      g.moyenneControles !== null ? String(g.moyenneControles) : '',
+      g.moyenneModule !== null ? String(g.moyenneModule) : '',
+    ];
+  });
+
+  return [[...OFPPT_ETAT_HEADERS], ...dataRows];
+}
+
 export function exportEtatExcel(
   grades: ModuleGrade[],
   stagiaires: StagiaireRef[]
 ): void {
-  const byId = new Map(stagiaires.map((s) => [s.id, s]));
-  const rows = grades.map((g) => {
-    const s = byId.get(g.stagiaireId);
-    const nomComplet = s ? `${s.nom} ${s.prenom}`.trim() : g.cef;
-    return {
-      Cef: g.cef,
-      'Nom & Prénom': nomComplet,
-      Cin: s?.cin ?? '',
-      'Note CC1/20': g.cc1Absent ? 'Absent' : (g.cc1 ?? ''),
-      'Note CC2/20': g.cc2Absent ? 'Absent' : (g.cc2 ?? ''),
-      'Note CC3/20': g.cc3Absent ? 'Absent' : (g.cc3 ?? ''),
-      'Note EFM /40': g.efmAbsent ? 'Absent' : (g.efm ?? ''),
-      'Moyenne Contrôles': g.moyenneControles ?? '',
-      'Moyenne Module': g.moyenneModule ?? '',
-    };
-  });
-
-  const ws = XLSX.utils.json_to_sheet(rows);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Notes');
-  XLSX.writeFile(wb, `notes-${grades[0]?.moduleCode ?? 'export'}.xlsx`);
+  writeGradesMatrixToExcel(
+    buildEtatExportMatrix(grades, stagiaires),
+    `Etat-${grades[0]?.moduleCode ?? 'export'}.xlsx`,
+    'Sheet1',
+    ETAT_EXCEL_COL_WIDTHS
+  );
 }
 
 export function exportReleveNotesAnnee(
@@ -495,20 +861,7 @@ export function exportStagiairePersonalExcel(
 export function exportTemplateExcel(
   stagiaires: StagiaireRef[],
   moduleCode: string,
-  moduleName?: string
+  _moduleName?: string
 ): void {
-  const rows = stagiaires.map((s) => ({
-    Cef: s.cef,
-    Nom: s.nom,
-    Prénom: s.prenom,
-    'Note CC1/20': '',
-    'Note CC2/20': '',
-    'Note CC3/20': '',
-    'Note EFM /40': '',
-  }));
-  const ws = XLSX.utils.json_to_sheet(rows);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, moduleCode);
-  const slug = moduleName ? `${moduleCode}-${moduleName.slice(0, 24)}` : moduleCode;
-  XLSX.writeFile(wb, `saisie-notes-${slug}.xlsx`);
+  downloadGradesExcelTemplate(stagiaires, moduleCode);
 }

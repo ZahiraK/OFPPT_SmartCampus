@@ -9,12 +9,13 @@ export interface FaceRecognitionResult {
   confidence: number;
 }
 
-const DEMO_QUEUE: FaceRecognitionResult[] = [
-  { stagiaireId: 'stag-001', displayName: 'Youssef El Amrani', confidence: 0.97 },
-  { stagiaireId: 'stag-002', displayName: 'Sara Idrissi', confidence: 0.94 },
-  { stagiaireId: 'stag-003', displayName: 'Omar Benjelloun', confidence: 0.91 },
-  { stagiaireId: 'stag-004', displayName: 'Nadia Alaoui', confidence: 0.89 },
-];
+import { DEMO_GROUP_STAGIAIRES } from '@/lib/demoStagiaires';
+
+const DEMO_QUEUE: FaceRecognitionResult[] = DEMO_GROUP_STAGIAIRES.map((s, i) => ({
+  stagiaireId: s.id,
+  displayName: s.name,
+  confidence: 0.97 - i * 0.02,
+}));
 
 let queueIndex = 0;
 

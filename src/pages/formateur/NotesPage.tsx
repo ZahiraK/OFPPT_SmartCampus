@@ -13,7 +13,7 @@ import { anneeForCatalogModule } from '@/lib/moduleYear';
 import {
   exportEtatExcel,
   mergeImportIntoRows,
-  parseEtatExcel,
+  parseGradesFile,
   type GradeRowState,
   type ImportGradesResult,
 } from '@/lib/excelGrades';
@@ -22,6 +22,7 @@ import {
   buildModuleGradeFromRow,
   hasGradeInput,
   normalizeModuleGrade,
+  rowHasInput,
 } from '@/lib/moduleGrades';
 import {
   buildGradeId,
@@ -103,16 +104,21 @@ export function NotesPage() {
   const [reclamationBanner, setReclamationBanner] = useState<string | null>(null);
   const deepLinkAppliedRef = useRef(false);
 
+  const resolvedAnneeFormation = useCallback((): 1 | 2 => {
+    return (anneeForCatalogModule(selectedModule!) ?? filters.anneeFormation) as 1 | 2;
+  }, [selectedModule, filters.anneeFormation]);
+
   const loadGrid = useCallback(() => {
     if (!filters.groupeId || !selectedModule) {
       setRows({});
       setPublished({});
       return;
     }
+    const anneeFormation = resolvedAnneeFormation();
     const existing = getModuleGradesForClass(
       filters.groupeId,
       filters.moduleCode,
-      filters.anneeFormation
+      anneeFormation
     );
     const rowMap: Record<string, GradeRowState> = {};
     const pubMap: Record<string, boolean> = {};
@@ -128,7 +134,13 @@ export function NotesPage() {
     setRows(rowMap);
     setPublished(pubMap);
     if (hasSavedNotes) setTab('liste');
-  }, [filters.groupeId, filters.moduleCode, filters.anneeFormation, stagiaires, selectedModule]);
+  }, [
+    filters.groupeId,
+    filters.moduleCode,
+    stagiaires,
+    selectedModule,
+    resolvedAnneeFormation,
+  ]);
 
   useEffect(() => {
     loadGrid();
@@ -184,13 +196,14 @@ export function NotesPage() {
     rowMap: Record<string, GradeRowState> = rows
   ): ModuleGrade[] => {
     if (!selectedModule || !filters.groupeId) return [];
-    const anneeFormation =
-      anneeForCatalogModule(selectedModule) ?? filters.anneeFormation;
+    const anneeFormation = resolvedAnneeFormation();
     const academicYear = academicYearForFormation(anneeFormation);
 
-    return stagiaires.map((s) => {
+    return stagiaires
+      .filter((s) => rowHasInput(rowMap[s.id] ?? emptyRow()))
+      .map((s) => {
       const row = rowMap[s.id] ?? emptyRow();
-      const isPublished = publish ? true : published[s.id] ?? false;
+      const isPublished = publish ? true : (published[s.id] ?? false);
       return buildModuleGradeFromRow(
         {
           id: buildGradeId(s.id, selectedModule.code, anneeFormation),
@@ -209,6 +222,25 @@ export function NotesPage() {
         },
         row
       );
+    });
+  };
+
+  const syncPublishedFromRows = (
+    rowMap: Record<string, GradeRowState>,
+    publishMatched?: string[]
+  ) => {
+    setPublished((prev) => {
+      const next = { ...prev };
+      if (publishMatched) {
+        for (const id of publishMatched) {
+          if (rowHasInput(rowMap[id] ?? emptyRow())) next[id] = true;
+        }
+        return next;
+      }
+      for (const s of stagiaires) {
+        if (rowHasInput(rowMap[s.id] ?? emptyRow())) next[s.id] = true;
+      }
+      return next;
     });
   };
 
@@ -238,6 +270,7 @@ export function NotesPage() {
   const onPublish = async (rowMap = rows) => {
     if (stagiaires.length === 0) return;
     try {
+      syncPublishedFromRows(rowMap);
       await persistGrades(true, rowMap);
       toast.success('Notes publiées pour les stagiaires');
     } catch {
@@ -246,7 +279,14 @@ export function NotesPage() {
   };
 
   const reportImportResult = (result: ImportGradesResult, publishedNow: boolean) => {
-    const { matchedCount, fileRowCount, stagiaireIdsWithoutRow, positionMatchedCount } = result;
+    const {
+      matchedCount,
+      fileRowCount,
+      stagiaireIdsWithoutRow,
+      positionMatchedCount,
+      nameMatchedCount,
+      cefMatchedCount,
+    } = result;
     if (fileRowCount === 0) {
       toast.error('Aucune note dans le fichier (colonnes CC1, CC2, CC3, EFM).');
       return false;
@@ -263,8 +303,14 @@ export function NotesPage() {
       : `${matchedCount} stagiaire(s) importé(s) en brouillon`;
     toast.success(msg);
 
+    if (cefMatchedCount > 0) {
+      toast.message(`${cefMatchedCount} ligne(s) reliée(s) par CEF.`);
+    }
+    if (nameMatchedCount > 0) {
+      toast.message(`${nameMatchedCount} ligne(s) reliée(s) par nom & prénom.`);
+    }
     if (positionMatchedCount > 0) {
-      toast.message('Lignes reliées par ordre (fichier de notes ↔ liste du groupe).');
+      toast.message('Lignes reliées par ordre (fichier ↔ liste du groupe).');
     }
     if (stagiaireIdsWithoutRow.length > 0) {
       toast.message(
@@ -283,21 +329,27 @@ export function NotesPage() {
     if (stagiaires.length === 0) return;
     setImporting(true);
     try {
-      const { rows: imported } = await parseEtatExcel(file);
+      const { rows: imported } = await parseGradesFile(file);
       const { rows: nextRows, result } = mergeImportIntoRows(stagiaires, imported, rows);
       setRows(nextRows);
 
       const ok = reportImportResult(result, action === 'publish');
       if (!ok) return;
 
-      if (action === 'draft') {
-        await persistGrades(false, nextRows);
+      if (action === 'publish') {
+        syncPublishedFromRows(nextRows, result.matchedStagiaireIds);
       } else {
-        await persistGrades(true, nextRows);
+        setPublished((prev) => {
+          const next = { ...prev };
+          for (const id of result.matchedStagiaireIds) next[id] = false;
+          return next;
+        });
       }
+
+      await persistGrades(action === 'publish', nextRows);
       setTab('liste');
     } catch {
-      toast.error('Fichier Excel illisible');
+      toast.error('Fichier Excel illisible ou colonnes manquantes');
     } finally {
       setImporting(false);
     }

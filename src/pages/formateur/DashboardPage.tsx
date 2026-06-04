@@ -3,11 +3,14 @@ import { Card } from '@/components/ui/Card';
 import { StatCard } from '@/components/shared/StatCard';
 import { ClassCard } from '@/components/formateur/ClassCard';
 import { getFormateurClasses, getFormateurGeneralStats } from '@/lib/formateurClasses';
+import { useAuth } from '@/hooks/useAuth';
 import { t } from '@/lib/i18n';
 
 export function FormateurDashboard() {
-  const classes = getFormateurClasses();
-  const stats = getFormateurGeneralStats();
+  const { user } = useAuth();
+  const formateurId = user?.uid;
+  const classes = getFormateurClasses(formateurId);
+  const stats = getFormateurGeneralStats(formateurId);
 
   return (
     <div className="space-y-8">

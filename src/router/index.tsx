@@ -27,6 +27,7 @@ import { NotesPage as FormNotesPage } from '@/pages/formateur/NotesPage';
 import { UploadCoursPage } from '@/pages/formateur/UploadCoursPage';
 import { AbsencesPage as FormAbsencesPage } from '@/pages/formateur/AbsencesPage';
 import { ReclamationsPage } from '@/pages/formateur/ReclamationsPage';
+import { FormateurEdtPage } from '@/pages/formateur/EdtPage';
 
 import { AdminDashboard } from '@/pages/admin/DashboardPage';
 import { EdtBuilderPage } from '@/pages/admin/EdtBuilderPage';
@@ -37,7 +38,10 @@ import { EvenementsPage } from '@/pages/admin/EvenementsPage';
 import { StagiairesPage } from '@/pages/admin/StagiairesPage';
 
 import { ChefPoleDashboard } from '@/pages/chefpole/DashboardPage';
+import { EdtGestionPage } from '@/pages/chefpole/EdtGestionPage';
+import { AffectationsPage } from '@/pages/chefpole/AffectationsPage';
 import { GestionnaireDashboard } from '@/pages/gestionnaire/DashboardPage';
+import { GestionnaireDemandesPage } from '@/pages/gestionnaire/DemandesPage';
 
 function ProtectedRoute({ allowedRole }: { allowedRole: Role }) {
   const { user, loading } = useAuth();
@@ -143,6 +147,7 @@ const router = createBrowserRouter([
           { path: 'presence', element: <PresenceSessionPage /> },
           { path: 'notes', element: <FormNotesPage /> },
           { path: 'reclamations', element: <ReclamationsPage /> },
+          { path: 'edt', element: <FormateurEdtPage /> },
           { path: 'upload', element: <UploadCoursPage /> },
           { path: 'absences', element: <FormAbsencesPage /> },
         ],
@@ -173,7 +178,11 @@ const router = createBrowserRouter([
     children: [
       {
         element: <RoleLayout role="chefpole" />,
-        children: [{ path: 'dashboard', element: <ChefPoleDashboard /> }],
+        children: [
+          { path: 'dashboard', element: <ChefPoleDashboard /> },
+          { path: 'edt', element: <EdtGestionPage /> },
+          { path: 'affectations', element: <AffectationsPage /> },
+        ],
       },
     ],
   },
@@ -183,7 +192,10 @@ const router = createBrowserRouter([
     children: [
       {
         element: <RoleLayout role="gestionnaire" />,
-        children: [{ path: 'dashboard', element: <GestionnaireDashboard /> }],
+        children: [
+          { path: 'dashboard', element: <GestionnaireDashboard /> },
+          { path: 'demandes', element: <GestionnaireDemandesPage /> },
+        ],
       },
     ],
   },

@@ -1,0 +1,18 @@
+Modèle EDT complet — Pôle Digital
+=================================
+
+Fichier : modele-edt-complet-cmc.xlsx
+
+Feuilles :
+  Routage_app  — où chaque colonne est affichée dans l'app
+  Aide         — mode d'emploi
+  Filières     — codes ID, DEV, DD
+  Groupes      — tous les groupe_code (lien stagiaire)
+  Formateurs   — noms + emails (lien compte formateur)
+  Saisie       — saisie globale (recommandé)
+  Saisie_DEV / Saisie_ID / Saisie_DD — saisie par filière
+
+Import : Chef de pôle → Gestion EDT → choisir la semaine → importer.
+
+Régénérer le fichier :
+  npm run generate:edt-template

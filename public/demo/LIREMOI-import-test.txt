@@ -1,0 +1,18 @@
+Fichier de test import notes (sans modifier le code)
+====================================================
+
+Fichier principal :
+  import-test-Etat-M205-groupe-digital-1.xlsx
+
+Format : colonnes OFPPT Etat (Cef, Nom & Prénom, Cin, CC1-CC3, EFM, moyennes).
+
+Test dans l'app :
+  1. Formateur : karim.bennani@cmc.ma / demo123
+  2. Notes -> Groupe Digital 1 -> M205 (2e annee)
+  3. Import des notes -> glisser le fichier .xlsx ci-dessus
+  4. Laisser "Publier tout de suite" coche
+
+6 stagiaires du groupe, notes module M205 (Imane Tazi : Absent en CC2).
+
+Regenerer ce fichier :
+  npm run generate:jury-demo

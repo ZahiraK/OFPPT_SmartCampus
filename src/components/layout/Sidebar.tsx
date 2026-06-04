@@ -9,7 +9,10 @@ import { useCollection } from '@/hooks/useFirestore';
 import { useStagiaireGrades } from '@/hooks/useStagiaireGrades';
 import { useEstablishmentNav } from '@/hooks/useEstablishmentNav';
 import { useEstablishmentId } from '@/hooks/useEstablishmentId';
-import { isGradeReclamationForFormateur } from '@/lib/demandesService';
+import {
+  isGestionnaireDemande,
+  isGradeReclamationForFormateur,
+} from '@/lib/demandesService';
 import { hasUnreadGrades } from '@/lib/stagiaireGrades';
 import { getEstablishment } from '@/lib/establishments';
 import { useEstablishmentStore } from '@/store/establishmentStore';
@@ -50,6 +53,18 @@ export function Sidebar({ role, displayName, open, onClose }: SidebarProps) {
   const pendingReclamations =
     role === 'formateur'
       ? formateurReclamations.filter((d) => d.status === 'pending').length
+      : 0;
+
+  const attestationFilter = useCallback((d: Demande) => isGestionnaireDemande(d), []);
+  const { data: gestionnaireDemandes } = useCollection<Demande>(
+    COLLECTIONS.demandes,
+    [],
+    role === 'gestionnaire',
+    { postFilter: attestationFilter }
+  );
+  const pendingAttestations =
+    role === 'gestionnaire'
+      ? gestionnaireDemandes.filter((d) => d.status === 'pending').length
       : 0;
 
   const handleLogout = async () => {
@@ -121,6 +136,14 @@ export function Sidebar({ role, displayName, open, onClose }: SidebarProps) {
                     title="Réclamations en attente"
                   >
                     {pendingReclamations}
+                  </span>
+                )}
+                {item.to === '/gestionnaire/demandes' && pendingAttestations > 0 && (
+                  <span
+                    className="min-w-[1.25rem] h-5 px-1 rounded-full bg-warning text-white text-[10px] font-bold flex items-center justify-center shrink-0"
+                    title="Attestations en attente"
+                  >
+                    {pendingAttestations}
                   </span>
                 )}
               </NavLink>

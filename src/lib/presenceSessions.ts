@@ -62,10 +62,25 @@ export function getPresenceSessions(): Session[] {
   );
 }
 
-export function getStagiairesForSession(session: Session) {
+export function getFormateurPresenceSessions(formateurId?: string): Session[] {
+  const all = getPresenceSessions();
+  if (!formateurId) return all;
+  const classes = getFormateurClasses(formateurId);
+  if (classes.length === 0) return all;
+  const ids = new Set(classes.map((c) => c.id));
+  const codes = new Set(classes.map((c) => c.code.toLowerCase()));
+  const filtered = all.filter(
+    (s) =>
+      ids.has(s.groupeId) ||
+      codes.has((s.groupeName ?? '').toLowerCase())
+  );
+  return filtered.length > 0 ? filtered : all;
+}
+
+export function getStagiairesForSession(session: Session, formateurId?: string) {
   const cls =
-    getFormateurClassById(session.groupeId) ??
-    getFormateurClasses().find(
+    getFormateurClassById(session.groupeId, formateurId) ??
+    getFormateurClasses(formateurId).find(
       (c) => c.code.toLowerCase() === (session.groupeName ?? '').toLowerCase()
     );
 

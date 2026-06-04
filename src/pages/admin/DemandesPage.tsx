@@ -1,9 +1,11 @@
+import { useCallback } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { DataTable } from '@/components/shared/DataTable';
 import { Spinner } from '@/components/ui/Spinner';
 import { useCollection } from '@/hooks/useFirestore';
 import { COLLECTIONS } from '@/lib/constants';
+import { isGestionnaireDemande } from '@/lib/demandesService';
 import {
   DEMANDE_STATUS_LABELS,
   formatGradeReclamationSummary,
@@ -21,11 +23,18 @@ const statusVariant = (s: Demande['status']) => {
 };
 
 export function DemandesPage() {
-  const { data, loading } = useCollection<Demande>(COLLECTIONS.demandes);
+  const postFilter = useCallback((d: Demande) => !isGestionnaireDemande(d), []);
+  const { data, loading } = useCollection<Demande>(COLLECTIONS.demandes, [], true, {
+    postFilter,
+  });
 
   return (
     <div>
-      <h1 className="text-xl font-bold text-neutral-800 mb-4">Boîte demandes</h1>
+      <h1 className="text-xl font-bold text-neutral-800 mb-2">Boîte demandes</h1>
+      <p className="text-sm text-neutral-500 mb-4">
+        Les demandes d&apos;attestation sont traitées par le{' '}
+        <strong>gestionnaire</strong>.
+      </p>
       <Card>
         {loading ? (
           <Spinner />
