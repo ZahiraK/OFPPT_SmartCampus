@@ -18,15 +18,25 @@ import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { CoursFile, CoursResourceType } from '@/types';
 
+const MODE_HINTS: Record<CoursResourceType, string> = {
+  cours: t.formateur.uploadCoursHint,
+  tp: t.formateur.uploadTpHint,
+  announcement: 'Rédigez une annonce visible par les stagiaires du groupe (séance, salle, rappel…)',
+};
+
 export function UploadCoursPage() {
   const [searchParams] = useSearchParams();
   const preselectId = searchParams.get('class');
-  const classes = getFormateurClasses();
-  const [selectedClassId, setSelectedClassId] = useState<string | null>(
-    () => (preselectId && getFormateurClassById(preselectId) ? preselectId : null)
-  );
-  const classroom = selectedClassId ? getFormateurClassById(selectedClassId) : undefined;
   const { user } = useAuth();
+  const formateurId = user?.uid;
+  const classes = getFormateurClasses(formateurId);
+  const [selectedClassId, setSelectedClassId] = useState<string | null>(
+    () =>
+      preselectId && getFormateurClassById(preselectId, formateurId) ? preselectId : null
+  );
+  const classroom = selectedClassId
+    ? getFormateurClassById(selectedClassId, formateurId)
+    : undefined;
   const { items, publish } = useClassResources(selectedClassId ?? undefined);
 
   const [mode, setMode] = useState<CoursResourceType>('cours');
@@ -44,6 +54,19 @@ export function UploadCoursPage() {
     [classroom]
   );
   const [selectedModuleId, setSelectedModuleId] = useState('mod-react');
+
+  const counts = useMemo(() => {
+    return {
+      cours: items.filter((i) => i.type === 'cours').length,
+      tp: items.filter((i) => i.type === 'tp').length,
+      announcement: items.filter((i) => i.type === 'announcement').length,
+    };
+  }, [items]);
+
+  const filteredItems = useMemo(
+    () => items.filter((i) => i.type === mode),
+    [items, mode]
+  );
 
   useEffect(() => {
     if (classModules.length > 0) setSelectedModuleId(classModules[0].id);
@@ -94,11 +117,13 @@ export function UploadCoursPage() {
     try {
       const url = await buildFileUrlForDemo(selectedFile);
       if (selectedFile.size > MAX_STORED_FILE_BYTES) {
-        toast.info('Fichier > 2 Mo : le téléchargement reste disponible sur cet appareil pendant la session.');
+        toast.info(
+          'Fichier > 2 Mo : le téléchargement reste disponible sur cet appareil pendant la session.'
+        );
       }
       publish({
         ...publishBase,
-        name: selectedFile.name,
+        name: fileName.trim() || selectedFile.name,
         type: mode,
         url,
       });
@@ -139,11 +164,27 @@ export function UploadCoursPage() {
           <h1 className="text-xl font-bold text-neutral-800">{t.nav.uploadCours}</h1>
           <p className="text-sm text-neutral-500 mt-1">{t.formateur.selectClassHint}</p>
         </div>
+
+        <Card className="!p-4 bg-primary-50/50 border-primary-100">
+          <p className="text-sm font-medium text-neutral-800 mb-2">Types de publication</p>
+          <div className="flex flex-wrap gap-2">
+            <Badge variant="neutral" className="gap-1">
+              <FileText size={14} /> {t.formateur.publishCours}
+            </Badge>
+            <Badge variant="info" className="gap-1">
+              <ClipboardList size={14} /> {t.formateur.publishTp}
+            </Badge>
+            <Badge variant="warning" className="gap-1">
+              <Megaphone size={14} /> {t.formateur.publishAnnouncement}
+            </Badge>
+          </div>
+        </Card>
+
         <section>
           <h2 className="text-sm font-semibold text-neutral-500 uppercase tracking-wide mb-4">
             {t.formateur.selectClassToPublish}
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {classes.map((cls) => (
               <ClassSelectCard
                 key={cls.id}
@@ -152,12 +193,13 @@ export function UploadCoursPage() {
               />
             ))}
           </div>
+          {classes.length === 0 && (
+            <p className="text-sm text-neutral-500">Aucun groupe disponible pour ce compte formateur.</p>
+          )}
         </section>
       </div>
     );
   }
-
-  const uploadHint = mode === 'cours' ? t.formateur.uploadCoursHint : t.formateur.uploadTpHint;
 
   return (
     <div className="space-y-6">
@@ -173,12 +215,12 @@ export function UploadCoursPage() {
       </div>
 
       <div
-        className="rounded-xl text-white p-5 shadow-card"
+        className="rounded-xl text-white p-5 shadow-card min-h-[5.5rem] flex flex-col justify-center"
         style={{ backgroundColor: classroom.color }}
       >
         <p className="text-white/80 text-xs uppercase tracking-wider">{t.formateur.publishFor}</p>
-        <p className="text-2xl font-extrabold mt-1">{classroom.code}</p>
-        <p className="text-white/95 font-medium">{classroom.title}</p>
+        <p className="text-3xl font-extrabold mt-1 tracking-tight">{classroom.code}</p>
+        <p className="text-white/95 font-medium text-sm mt-1">{classroom.title}</p>
       </div>
 
       <div className="max-w-md">
@@ -200,14 +242,21 @@ export function UploadCoursPage() {
 
       <ResourceTypeTabs
         tabs={[
-          { id: 'cours', label: t.formateur.publishCours, icon: FileText },
-          { id: 'tp', label: t.formateur.publishTp, icon: ClipboardList },
-          { id: 'announcement', label: t.formateur.publishAnnouncement, icon: Megaphone },
+          { id: 'cours', label: t.formateur.publishCours, icon: FileText, count: counts.cours },
+          { id: 'tp', label: t.formateur.publishTp, icon: ClipboardList, count: counts.tp },
+          {
+            id: 'announcement',
+            label: t.formateur.publishAnnouncement,
+            icon: Megaphone,
+            count: counts.announcement,
+          },
         ]}
         active={mode}
         onChange={setMode}
         ariaLabel={t.nav.uploadCours}
       />
+
+      <p className="text-xs text-neutral-500 -mt-2">{MODE_HINTS[mode]}</p>
 
       <Card>
         {(mode === 'cours' || mode === 'tp') && (
@@ -244,9 +293,10 @@ export function UploadCoursPage() {
             >
               <Upload className="mx-auto text-primary-400 mb-2" size={32} />
               <p className="text-sm font-medium text-neutral-700">{t.formateur.chooseFile}</p>
-              <p className="text-xs text-neutral-500 mt-1">{uploadHint}</p>
+              <p className="text-xs text-neutral-500 mt-1">{MODE_HINTS[mode]}</p>
               <p className="text-xs text-neutral-400 mt-2">
-                {classroom.code} · {mode === 'cours' ? t.formateur.publishCours : t.formateur.publishTp}
+                {classroom.code} ·{' '}
+                {mode === 'cours' ? t.formateur.publishCours : t.formateur.publishTp}
               </p>
             </div>
             {selectedFile && (
@@ -277,7 +327,6 @@ export function UploadCoursPage() {
                 value={fileName}
                 onChange={(e) => setFileName(e.target.value)}
                 placeholder={mode === 'cours' ? 'ex. Cours_Chapitre3.pdf' : 'ex. TP_Hooks.zip'}
-                readOnly={!!selectedFile}
               />
             </div>
             <div className="flex flex-wrap gap-2 mt-4">
@@ -306,7 +355,7 @@ export function UploadCoursPage() {
               <textarea
                 value={announceBody}
                 onChange={(e) => setAnnounceBody(e.target.value)}
-                rows={4}
+                rows={5}
                 className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm focus:border-primary-400 focus:ring-1 focus:ring-primary-400/30 focus:outline-none"
                 placeholder="La séance de demain est annulée. Reprise lundi…"
               />
@@ -318,14 +367,19 @@ export function UploadCoursPage() {
 
       <section>
         <h2 className="font-bold text-neutral-800 mb-3">
-          Publié pour {classroom.code} ({items.length})
+          {mode === 'cours'
+            ? t.formateur.publishCours
+            : mode === 'tp'
+              ? t.formateur.publishTp
+              : t.formateur.publishAnnouncement}{' '}
+          — {classroom.code} ({filteredItems.length})
         </h2>
         <div className="space-y-2">
-          {items.map((f) => (
+          {filteredItems.map((f) => (
             <ResourceRow key={f.id} item={f} />
           ))}
-          {items.length === 0 && (
-            <p className="text-sm text-neutral-500">Aucune publication pour ce groupe.</p>
+          {filteredItems.length === 0 && (
+            <p className="text-sm text-neutral-500">Aucune publication de ce type pour ce groupe.</p>
           )}
         </div>
       </section>

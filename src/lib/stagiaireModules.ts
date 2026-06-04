@@ -7,6 +7,11 @@ export interface StagiaireModule {
 }
 
 const MODULES_BY_CLASS: Record<string, StagiaireModule[]> = {
+  'cls-digital-g1': [
+    { id: 'mod-web', classId: 'cls-digital-g1', name: 'Développement Web', shortLabel: 'Web', color: '#2BAABC' },
+    { id: 'mod-react', classId: 'cls-digital-g1', name: 'React & composants', shortLabel: 'React', color: '#6366f1' },
+    { id: 'mod-db', classId: 'cls-digital-g1', name: 'Bases de données', shortLabel: 'BDD', color: '#8b5cf6' },
+  ],
   'cls-dev101': [
     { id: 'mod-react', classId: 'cls-dev101', name: 'Développement Web — React', shortLabel: 'React', color: '#2BAABC' },
     { id: 'mod-db', classId: 'cls-dev101', name: 'Bases de données', shortLabel: 'BDD', color: '#6366f1' },

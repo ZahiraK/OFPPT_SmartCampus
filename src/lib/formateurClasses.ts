@@ -22,7 +22,35 @@ export interface FormateurClass {
   stagiaires: ClassStagiaire[];
 }
 
+/** Comptes démo formateur (uid local ou Firebase) */
+function isDemoFormateurId(formateurId?: string): boolean {
+  if (!formateurId) return false;
+  return (
+    formateurId === 'form-001' ||
+    formateurId.endsWith('-formateur-001') ||
+    formateurId.includes('formateur')
+  );
+}
+
 const CLASSES: FormateurClass[] = [
+  {
+    id: 'cls-digital-g1',
+    code: 'Digital-groupe1',
+    title: 'Développement Digital — Groupe 1',
+    filiere: 'Pôle Digital',
+    color: '#2BAABC',
+    stagiaireCount: 19,
+    presenceRate: 92,
+    absencesWeek: 3,
+    resourcesCount: 0,
+    sessionsWeek: 5,
+    nextSession: "Aujourd'hui — Séance présence",
+    stagiaires: [
+      { id: 'stag-001', name: 'Youssef El Amrani', email: 'youssef.elamrani@cmc.ma', presentRate: 94, absences: 2, lastPresence: 'présent' },
+      { id: 'stag-002', name: 'Aya Aoulad Ahmidou', email: 'aya.aouladahmidou@icloud.com', presentRate: 91, absences: 1, lastPresence: 'présent' },
+      { id: 'stag-005', name: 'Omar Benali', email: 'omar.benali@gmail.com', presentRate: 88, absences: 2, lastPresence: 'présent' },
+    ],
+  },
   {
     id: 'cls-dev101',
     code: 'DEV101',
@@ -134,16 +162,28 @@ const CLASSES: FormateurClass[] = [
   },
 ];
 
-export function getFormateurClasses(): FormateurClass[] {
+export function getFormateurClasses(formateurId?: string): FormateurClass[] {
+  if (formateurId && !isDemoFormateurId(formateurId)) {
+    return [];
+  }
   return CLASSES;
 }
 
-export function getFormateurClassById(id: string): FormateurClass | undefined {
-  return CLASSES.find((c) => c.id === id);
+export function getFormateurClassById(id: string, formateurId?: string): FormateurClass | undefined {
+  return getFormateurClasses(formateurId).find((c) => c.id === id);
 }
 
-export function getFormateurGeneralStats() {
-  const classes = CLASSES;
+export function getFormateurGeneralStats(formateurId?: string) {
+  const classes = getFormateurClasses(formateurId);
+  if (classes.length === 0) {
+    return {
+      classCount: 0,
+      totalStagiaires: 0,
+      avgPresence: 0,
+      totalAbsences: 0,
+      totalResources: 0,
+    };
+  }
   const totalStagiaires = classes.reduce((s, c) => s + c.stagiaireCount, 0);
   const avgPresence = Math.round(
     classes.reduce((s, c) => s + c.presenceRate, 0) / classes.length
