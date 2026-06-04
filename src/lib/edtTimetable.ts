@@ -69,6 +69,15 @@ export const EDT_COLUMNS = [
 
 export const EDT_COL_COUNT = EDT_COLUMNS.length;
 
+/** Durée d'un créneau S1, S2, S3 ou S4 (2 h 30) */
+export const EDT_SESSION_HOURS = 2.5;
+export const EDT_SESSION_MINUTES = 150;
+
+export const EDT_SLOT_DURATION_LABEL = '2h30';
+
+/** Colonnes grille : S1, S2, S3, S4 */
+export const EDT_SLOT_COL_INDEXES = [0, 2, 3, 5] as const;
+
 export interface EdtBlock {
   id: string;
   day: number;
@@ -183,6 +192,218 @@ export type EdtSegment =
   | { kind: 'empty' }
   | { kind: 'block'; block: EdtBlock; colSpan: number };
 
+function sessionLabelKey(s: string): string {
+  return s
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '');
+}
+
+function blocksSameSession(a: EdtBlock, b: EdtBlock): boolean {
+  return (
+    sessionLabelKey(a.module) === sessionLabelKey(b.module) &&
+    sessionLabelKey(a.formateur) === sessionLabelKey(b.formateur) &&
+    sessionLabelKey(a.salle) === sessionLabelKey(b.salle)
+  );
+}
+
+/** Blocs avec module renseigné (placeholders import ignorés pour la masse) */
+export function activeEdtBlocks(blocks: EdtBlock[]): EdtBlock[] {
+  return blocks.filter((b) => sessionLabelKey(b.module).length > 0);
+}
+
+/** Nombre de créneaux S1–S4 couverts par un bloc (hors colonnes pause) */
+export function countSessionSlotsInBlock(block: EdtBlock): number {
+  let n = 0;
+  for (let c = block.startCol; c <= block.endCol; c++) {
+    if (EDT_COLUMNS[c].type === 'session') n++;
+  }
+  return n;
+}
+
+export function countSessionSlotsInBlocks(blocks: EdtBlock[]): number {
+  return blocks.reduce((sum, b) => sum + countSessionSlotsInBlock(b), 0);
+}
+
+function sessionColKeys(block: EdtBlock): string[] {
+  const keys: string[] = [];
+  for (let c = block.startCol; c <= block.endCol; c++) {
+    if (EDT_COLUMNS[c].type === 'session') keys.push(`${block.day}-${c}`);
+  }
+  return keys;
+}
+
+/** Créneaux distincts (évite de compter 2× S1 + S2 + S1–S2 le même jour) */
+export function countUniqueSessionSlotsInBlocks(blocks: EdtBlock[]): number {
+  const slots = new Set<string>();
+  for (const block of blocks) {
+    for (const key of sessionColKeys(block)) slots.add(key);
+  }
+  return slots.size;
+}
+
+/**
+ * Supprime les blocs inclus dans un autre (ex. S1 et S2 en doublon d’un S1–S2).
+ */
+export function dropRedundantEdtBlocks(blocks: EdtBlock[]): EdtBlock[] {
+  return blocks.filter((b, i, arr) => {
+    const cols = sessionColKeys(b);
+    if (cols.length === 0) return false;
+    return !arr.some((other, j) => {
+      if (j === i || other.day !== b.day) return false;
+      const coversAll = cols.every((key) => {
+        const col = Number(key.split('-')[1]);
+        return other.startCol <= col && other.endCol >= col;
+      });
+      return (
+        coversAll &&
+        countSessionSlotsInBlock(other) >= countSessionSlotsInBlock(b)
+      );
+    });
+  });
+}
+
+/** S1 + S2 (ou S3 + S4) même jour / même cours → un bloc S1–S2 (5 h) */
+export function normalizeEdtBlocks(blocks: EdtBlock[]): EdtBlock[] {
+  const deduped = dropRedundantEdtBlocks(activeEdtBlocks(blocks));
+  const byDay = new Map<number, EdtBlock[]>();
+  for (const b of deduped) {
+    const list = byDay.get(b.day) ?? [];
+    list.push(b);
+    byDay.set(b.day, list);
+  }
+
+  const out: EdtBlock[] = [];
+  for (const dayBlocks of byDay.values()) {
+    const used = new Set<string>();
+
+    const tryMergePair = (colA: number, colB: number, endCol: number) => {
+      const a = dayBlocks.find(
+        (b) =>
+          !used.has(b.id) &&
+          b.startCol === colA &&
+          b.endCol === colA &&
+          countSessionSlotsInBlock(b) === 1
+      );
+      const b = dayBlocks.find(
+        (x) =>
+          !used.has(x.id) &&
+          x.startCol === colB &&
+          x.endCol === colB &&
+          countSessionSlotsInBlock(x) === 1 &&
+          a &&
+          blocksSameSession(a, x)
+      );
+      if (!a || !b) return;
+      used.add(a.id);
+      used.add(b.id);
+      out.push({
+        ...a,
+        id: `merged-${a.id}-${b.id}`,
+        startCol: colA,
+        endCol,
+      });
+    };
+
+    tryMergePair(0, 2, 2);
+    tryMergePair(3, 5, 5);
+
+    for (const b of dayBlocks) {
+      if (!used.has(b.id)) out.push(b);
+    }
+  }
+
+  return out;
+}
+
+function collectDaySessionCols(blocks: EdtBlock[]): Map<number, Set<number>> {
+  const dayCols = new Map<number, Set<number>>();
+  for (const block of normalizeEdtBlocks(activeEdtBlocks(blocks))) {
+    const cols = dayCols.get(block.day) ?? new Set<number>();
+    for (let c = block.startCol; c <= block.endCol; c++) {
+      if (EDT_COLUMNS[c].type === 'session') cols.add(c);
+    }
+    dayCols.set(block.day, cols);
+  }
+  return dayCols;
+}
+
+/** Chaque créneau S présent sur la journée = 2 h 30 */
+export function masseHoursForDayCols(cols: Set<number>): number {
+  return cols.size * EDT_SESSION_HOURS;
+}
+
+export function sessionSlotsDurationHours(slotCount: number): number {
+  return slotCount * EDT_SESSION_HOURS;
+}
+
+/** Affiche 2h30, 5h, 10h… */
+export function hoursToDurationLabel(hours: number): string {
+  const totalMin = Math.round(hours * 60);
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  if (m === 0) return `${h}h`;
+  return `${h}h${String(m).padStart(2, '0')}`;
+}
+
+export function computeMasseHoursFromBlocks(blocks: EdtBlock[]): number {
+  const dayCols = collectDaySessionCols(blocks);
+  let total = 0;
+  for (const cols of dayCols.values()) total += masseHoursForDayCols(cols);
+  return total;
+}
+
+export function formatMasseHoraire(totalHours: number): string {
+  const rounded = Math.round(totalHours * 10) / 10;
+  const str = Number.isInteger(rounded)
+    ? String(rounded)
+    : rounded.toFixed(1).replace('.', ',');
+  return `${str}H`;
+}
+
+/** Heures pour un bloc (S1 → 2h30, S1–S2 → 2h30+2h30 = 5h) */
+export function blockSessionHours(block: EdtBlock): number {
+  return sessionSlotsDurationHours(countSessionSlotsInBlock(block));
+}
+
+/** Heures pour un libellé de créneau import / formulaire */
+export function creneauSessionHours(creneau: string): number {
+  const { startCol, endCol } = parseEdtCreneau(creneau);
+  let n = 0;
+  for (let c = startCol; c <= endCol; c++) {
+    if (EDT_COLUMNS[c].type === 'session') n++;
+  }
+  return sessionSlotsDurationHours(n);
+}
+
+export function formatDurationHours(hours: number): string {
+  return hoursToDurationLabel(hours);
+}
+
+/** Masse horaire hebdomadaire = nb de créneaux S × 2 h 30 */
+export function computeMasseHoraireFromBlocks(blocks: EdtBlock[]): string {
+  return formatMasseHoraire(computeMasseHoursFromBlocks(blocks));
+}
+
+/** En-tête EDT : masse toujours recalculée depuis les blocs normalisés de la classe */
+export function buildEdtMeta(
+  blocks: EdtBlock[],
+  overrides?: Partial<Pick<EdtMeta, 'groupe' | 'annee' | 'institution' | 'title' | 'anneeFormation' | 'niveau' | 'modeFormation'>>
+): EdtMeta {
+  const normalized = normalizeEdtBlocks(activeEdtBlocks(blocks));
+  return {
+    ...DEFAULT_EDT_META,
+    ...overrides,
+    groupe: overrides?.groupe ?? DEFAULT_EDT_META.groupe,
+    annee: (overrides?.annee ?? DEFAULT_EDT_META.annee) as '1' | '2',
+    masseHoraire:
+      normalized.length > 0
+        ? computeMasseHoraireFromBlocks(normalized)
+        : '0H',
+  };
+}
+
 export function getCellValue(block: EdtBlock, row: EdtRowKind): string {
   if (row === 'Module') return block.module;
   if (row === 'Formateur') return block.formateur;
@@ -238,8 +459,11 @@ export function getDayRowSegments(day: number, blocks: EdtBlock[]): EdtSegment[]
 export function getBlockTimeRange(block: EdtBlock): string {
   const start = EDT_COLUMNS[block.startCol].label;
   const end = EDT_COLUMNS[block.endCol].label;
-  if (block.startCol === block.endCol) return start;
+  const duration = formatDurationHours(blockSessionHours(block));
+  if (block.startCol === block.endCol) {
+    return `${start} · ${duration}`;
+  }
   const startTime = start.split(' — ')[0] ?? start;
   const endTime = end.split(' — ')[1] ?? end;
-  return `${startTime} — ${endTime}`;
+  return `${startTime} — ${endTime} · ${duration}`;
 }

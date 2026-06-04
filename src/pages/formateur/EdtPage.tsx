@@ -6,7 +6,9 @@ import { EdtSessionEditModal } from '@/components/edt/EdtSessionEditModal';
 import { useAuth } from '@/hooks/useAuth';
 import { ensurePublishedEdtForDemoWeek } from '@/lib/edtDemoSeed';
 import {
+  getBlocksForGroupe,
   getFormateurEdtClassViews,
+  refreshStoredEdtSchedules,
   weekStartIso,
 } from '@/lib/edtScheduleService';
 import type { EdtBlock } from '@/lib/edtTimetable';
@@ -22,6 +24,7 @@ export function FormateurEdtPage() {
 
   useEffect(() => {
     ensurePublishedEdtForDemoWeek();
+    refreshStoredEdtSchedules();
     refresh();
   }, [refresh]);
 
@@ -48,6 +51,12 @@ export function FormateurEdtPage() {
   }, [classViews, selectedGroupeId]);
 
   const activeView = classViews.find((v) => v.groupeId === selectedGroupeId) ?? classViews[0];
+
+  const classMasseBlocks = useMemo(() => {
+    void tick;
+    if (!activeView) return [];
+    return getBlocksForGroupe(activeView.groupeId, weekStart);
+  }, [activeView, weekStart, tick]);
 
   const editableIds = useMemo(() => {
     if (!user || !activeView) return new Set<string>();
@@ -96,6 +105,7 @@ export function FormateurEdtPage() {
       {activeView ? (
         <EdtWeekView
           blocks={activeView.blocks}
+          masseBlocks={classMasseBlocks}
           meta={activeView.meta}
           weekStartDate={weekStart}
           onWeekChange={setWeekStart}

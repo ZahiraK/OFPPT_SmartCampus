@@ -40,6 +40,7 @@ import type { ParseEdtImportResult } from '@/lib/edtImportParse';
 import {
   clearEdtForGroupe,
   clearEdtWeek,
+  getEdtMetaForGroupe,
   getEdtWeekSummary,
   getOrCreateDraftScheduleForGroupe,
   getScheduleForGroupe,
@@ -48,11 +49,17 @@ import {
   isEdtSchedulePublished,
   publishEdtForWeek,
   parseWeekInput,
+  refreshStoredEdtSchedules,
   unpublishEdtForWeek,
   weekStartIso,
 } from '@/lib/edtScheduleService';
 import { exportEdtToExcel } from '@/lib/edtExport';
-import { DEFAULT_EDT_META, formatEdtWeekPeriod, type EdtBlock } from '@/lib/edtTimetable';
+import {
+  DEFAULT_EDT_META,
+  formatEdtWeekPeriod,
+  normalizeEdtBlocks,
+  type EdtBlock,
+} from '@/lib/edtTimetable';
 import { getWeekRange } from '@/lib/utils';
 import type { DigitalFiliereCode } from '@/types';
 
@@ -79,6 +86,10 @@ export function EdtGestionPage() {
   } | null>(null);
 
   const refresh = useCallback(() => setTick((n) => n + 1), []);
+
+  useEffect(() => {
+    refreshStoredEdtSchedules();
+  }, []);
 
   useEffect(() => {
     const onGroupes = () => setGroupeTick((n) => n + 1);
@@ -233,6 +244,11 @@ export function EdtGestionPage() {
       : undefined;
   }, [previewGroupe, weekDate, tick]);
 
+  const previewBlocks = useMemo(
+    () => normalizeEdtBlocks((previewSchedule?.blocks ?? []) as EdtBlock[]),
+    [previewSchedule?.blocks]
+  );
+
   const previewGroupeDef = useMemo(
     () => allGroupes.find((g) => g.groupeId === previewGroupe),
     [allGroupes, previewGroupe]
@@ -297,20 +313,14 @@ export function EdtGestionPage() {
 
   /** Même en-tête / libellés que la page stagiaire (groupe = code OFPPT) */
   const previewEdtMeta = useMemo(() => {
-    if (!previewSchedule && !previewGroupeDef) return DEFAULT_EDT_META;
-    return {
-      ...DEFAULT_EDT_META,
-      groupe:
-        previewSchedule?.meta.groupe ??
-        previewGroupeDef?.code ??
-        DEFAULT_EDT_META.groupe,
-      annee: (previewSchedule?.meta.annee ??
-        previewGroupeDef?.annee ??
-        DEFAULT_EDT_META.annee) as '1' | '2',
-      masseHoraire:
-        previewSchedule?.meta.masseHoraire ?? DEFAULT_EDT_META.masseHoraire,
-    };
-  }, [previewSchedule, previewGroupeDef]);
+    if (!previewGroupe) return DEFAULT_EDT_META;
+    return getEdtMetaForGroupe(
+      previewGroupe,
+      previewGroupeDef?.code ?? previewSchedule?.groupeCode ?? DEFAULT_EDT_META.groupe,
+      weekDate,
+      { includeDrafts: true }
+    );
+  }, [previewGroupe, previewGroupeDef, previewSchedule, weekDate, tick]);
 
   const openChefSession = (mode: EdtChefSessionMode, block: EdtBlock | null = null) => {
     if (!previewGroupe) return;
@@ -549,7 +559,7 @@ export function EdtGestionPage() {
                   try {
                     const { start } = getWeekRange(new Date(`${weekDate}T12:00:00`));
                     exportEdtToExcel(
-                      previewSchedule.blocks as EdtBlock[],
+                      previewBlocks,
                       previewEdtMeta,
                       formatEdtWeekPeriod(start)
                     );
@@ -587,9 +597,10 @@ export function EdtGestionPage() {
                 ]}
               />
 
-              {previewSchedule.blocks.length > 0 ? (
+              {previewBlocks.length > 0 ? (
                 <EdtWeekView
-                  blocks={previewSchedule.blocks as EdtBlock[]}
+                  blocks={previewBlocks}
+                  masseBlocks={previewBlocks}
                   meta={previewEdtMeta}
                   weekStartDate={weekDate}
                   showWeekNav={false}

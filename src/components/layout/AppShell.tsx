@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { refreshStoredEdtSchedules } from '@/lib/edtScheduleService';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
@@ -18,6 +19,10 @@ export function AppShell({ role }: AppShellProps) {
   useEstablishmentThemeSync();
 
   useChefSundayEdtReminder(role === 'chefpole');
+
+  useEffect(() => {
+    refreshStoredEdtSchedules();
+  }, []);
 
   if (!user) return null;
 

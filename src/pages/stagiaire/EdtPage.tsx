@@ -10,7 +10,12 @@ import { DEMO_GROUPE_ID } from '@/lib/constants';
 
 import { ensurePublishedEdtForDemoWeek } from '@/lib/edtDemoSeed';
 
-import { getBlocksForGroupe, getEdtMetaForGroupe, weekStartIso } from '@/lib/edtScheduleService';
+import {
+  getBlocksForGroupe,
+  getEdtMetaForGroupe,
+  refreshStoredEdtSchedules,
+  weekStartIso,
+} from '@/lib/edtScheduleService';
 
 import { getGroupeById } from '@/lib/edtCatalog';
 
@@ -31,6 +36,8 @@ export function EdtPage() {
   useEffect(() => {
 
     ensurePublishedEdtForDemoWeek();
+
+    refreshStoredEdtSchedules();
 
     refresh();
 
@@ -87,6 +94,8 @@ export function EdtPage() {
       <EdtWeekView
 
         blocks={blocks}
+
+        masseBlocks={blocks}
 
         meta={meta}
 
