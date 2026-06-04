@@ -1,4 +1,7 @@
 import { matchEmbeddingToStudents, normalizeEmbedding } from '@/lib/faceMatch';
+import { DEMO_GROUP_STAGIAIRES } from '@/lib/demoStagiaires';
+import { getClassStagiaireEmail } from '@/lib/formateurClasses';
+import { attachStudentPhotos, listStudentIdsWithPhotos } from '@/lib/studentPhotos';
 import type { Student, FaceMatchResult, FaceDetectionOverlay } from '@/types/attendance';
 
 export function seededEmbedding(seed: string): number[] {
@@ -12,40 +15,65 @@ export function seededEmbedding(seed: string): number[] {
   return normalizeEmbedding(v);
 }
 
+/** Stagiaires présents dans data/eleves.xlsx mais hors groupe démo DEV101 */
+const EXTRA_SCAN_STUDENTS: { id: string; name: string; email: string }[] = [
+  { id: 'stag-007', name: 'Karim Moussaoui', email: 'karim.moussaoui@gmail.com' },
+  { id: 'stag-008', name: 'Salma Benhaddou', email: 'salma.benhaddou@gmail.com' },
+  { id: 'stag-009', name: 'Hamza Tazi', email: 'hamza.tazi@gmail.com' },
+  { id: 'stag-011', name: 'Yassine Cherkaoui', email: 'yassine.cherkaoui@gmail.com' },
+  { id: 'stag-013', name: 'Anas Alaoui', email: 'anas.alaoui@gmail.com' },
+];
+
+export const DEFAULT_GROUPE_DEMO = 'Digital-groupe1';
+
 function splitName(full: string): { prenom: string; nom: string } {
   const parts = full.trim().split(/\s+/);
   if (parts.length < 2) return { prenom: full, nom: '' };
   return { prenom: parts[0]!, nom: parts.slice(1).join(' ') };
 }
 
-const STAG_PROFILES = [
-  { id: 'stag-001', name: 'Youssef El Amrani', email: 'youssef.elamrani@cmc.ma', seed: 'youssef' },
-  { id: 'stag-002', name: 'Sara Idrissi', email: 'sara.idrissi@cmc.ma', seed: 'sara' },
-  { id: 'stag-003', name: 'Omar Benjelloun', email: 'omar.benjelloun@cmc.ma', seed: 'omar' },
-  { id: 'stag-004', name: 'Nadia Alaoui', email: 'nadia.alaoui@cmc.ma', seed: 'nadia' },
-];
-
-export const DEFAULT_GROUPE_DEMO = 'Digital-groupe1';
+function toStudent(
+  id: string,
+  name: string,
+  email: string,
+  prenom?: string,
+  nom?: string
+): Student {
+  const split = prenom && nom ? { prenom, nom } : splitName(name);
+  return {
+    id,
+    prenom: split.prenom,
+    nom: split.nom,
+    groupe: DEFAULT_GROUPE_DEMO,
+    email,
+    totalAbsences: 0,
+    absencesNonJustifiees: 0,
+    createdAt: new Date(),
+  };
+}
 
 export function demoEmbeddingForStudent(studentId: string): number[] {
   return seededEmbedding(studentId);
 }
 
 export function getDemoStudents(): Student[] {
-  return STAG_PROFILES.map((p, i) => {
-    const { prenom, nom } = splitName(p.name);
-    return {
-      id: p.id,
-      prenom,
-      nom,
-      groupe: DEFAULT_GROUPE_DEMO,
-      email: p.email,
-      embedding: i < 2 ? seededEmbedding(p.seed) : undefined,
-      totalAbsences: 0,
-      absencesNonJustifiees: 0,
-      createdAt: new Date(),
-    };
-  });
+  const photoIds = new Set(listStudentIdsWithPhotos());
+  const core = DEMO_GROUP_STAGIAIRES.map((s) =>
+    toStudent(
+      s.id,
+      s.name,
+      getClassStagiaireEmail(s.id),
+      s.prenom,
+      s.nom
+    )
+  );
+
+  const coreIds = new Set(core.map((s) => s.id));
+  const extras = EXTRA_SCAN_STUDENTS.filter(
+    (s) => photoIds.has(s.id) && !coreIds.has(s.id)
+  ).map((s) => toStudent(s.id, s.name, s.email));
+
+  return attachStudentPhotos([...core, ...extras]);
 }
 
 /** Match par visage (embedding de la frame), pas par ordre de liste */

@@ -181,7 +181,7 @@ export async function analyzeLiveFrame(
       bbox: face.bbox,
       label: m?.name ?? previewLabel,
       confidence: m?.confidence ?? face.detScore,
-      variant: m ? 'ok' : 'warn',
+      variant: (m ? 'ok' : 'warn') as 'ok' | 'warn',
     };
   });
 

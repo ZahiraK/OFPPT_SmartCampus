@@ -147,7 +147,7 @@ const demandes: Demande[] = [
   {
     id: 'd2',
     stagiaireId: 'stag-004',
-    stagiaireName: 'Youssef El Amrani',
+    stagiaireName: 'Aya El Ouhabi',
     type: 'Réclamation',
     message:
       'Réclamation de note — M205 (Développement Web Full Stack)\n' +

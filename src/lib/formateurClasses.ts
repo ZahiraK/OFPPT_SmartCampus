@@ -35,14 +35,18 @@ const FILIERE_COLORS: Record<string, string> = {
   DD: '#f59e0b',
 };
 
-const CLASS_STAGIAIRE_EMAIL: Record<string, string> = {
+export const CLASS_STAGIAIRE_EMAIL: Record<string, string> = {
   'stag-001': 'amina.benjelloun@cmc.ma',
-  'stag-002': 'mehdi.fassi@cmc.ma',
-  'stag-003': 'salma.kettani@cmc.ma',
-  'stag-004': 'youssef.elamrani@cmc.ma',
+  'stag-002': 'aya.aouladahmidou@icloud.com',
+  'stag-003': 'zahira.ktaib@gmail.com',
+  'stag-004': 'aya.elouhabi@gmail.com',
   'stag-005': 'imane.tazi@cmc.ma',
   'stag-006': 'rachid.ouazzani@cmc.ma',
 };
+
+export function getClassStagiaireEmail(stagiaireId: string): string {
+  return CLASS_STAGIAIRE_EMAIL[stagiaireId] ?? `${stagiaireId}@cmc.ma`;
+}
 
 const CLASSES: FormateurClass[] = [
   {
@@ -60,7 +64,7 @@ const CLASSES: FormateurClass[] = [
     stagiaires: DEMO_GROUP_STAGIAIRES.map((s, i) => ({
       id: s.id,
       name: s.name,
-      email: CLASS_STAGIAIRE_EMAIL[s.id] ?? `${s.id}@cmc.ma`,
+      email: getClassStagiaireEmail(s.id),
       presentRate: [96, 91, 98, 94, 82, 93][i] ?? 90,
       absences: s.absences ?? 0,
       lastPresence: i === 4 ? 'absent' : 'présent',

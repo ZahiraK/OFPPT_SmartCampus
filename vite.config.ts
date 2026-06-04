@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { studentPhotosPlugin } from './vite/studentPhotosPlugin';
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
 const faceApiEntry = path.join(
@@ -10,7 +11,7 @@ const faceApiEntry = path.join(
 );
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), studentPhotosPlugin(rootDir)],
   optimizeDeps: {
     include: [
       '@vladmandic/face-api',

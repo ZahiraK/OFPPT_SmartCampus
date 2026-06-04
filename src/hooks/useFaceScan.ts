@@ -88,7 +88,7 @@ export function useFaceScan(
           setStatus(
             nEmb > 0 || nRefs > 0
               ? `${Math.max(nEmb, nRefs)} élèves — scan + anti-photo`
-              : 'Ajoutez des photos (import-students) puis rechargez'
+              : 'Ajoutez des photos dans le dossier photos/ (stag-001.jpg, …) puis rechargez'
           );
           return;
         }
@@ -106,7 +106,11 @@ export function useFaceScan(
         if (cancelled) return;
         const n = refsRef.current.length;
         setRefsReady(n > 0);
-        setStatus(n > 0 ? `${n} visages prêts — regardez la caméra` : 'Aucune photo élève chargée');
+        setStatus(
+          n > 0
+            ? `${n} visages prêts — regardez la caméra`
+            : 'Aucune photo dans photos/ (nom = id élève, ex. stag-001.jpg)'
+        );
       } catch (e) {
         if (!cancelled) {
           setStatus(e instanceof Error ? e.message : 'Erreur chargement IA');

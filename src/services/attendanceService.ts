@@ -12,6 +12,7 @@ import { db, isDemoMode } from '@/lib/firebase';
 import { uploadFacePhoto } from '@/lib/cloudinary';
 import { extractEmbeddingFromPhotoUrl } from '@/lib/faceApi';
 import { getDemoStudents, DEFAULT_GROUPE_DEMO, seededEmbedding } from '@/lib/demoFaceData';
+import { attachStudentPhotos } from '@/lib/studentPhotos';
 import type { Student } from '@/types/attendance';
 
 export const ATTENDANCE_COLLECTIONS = {
@@ -26,7 +27,22 @@ const DEMO_KEY = 'cmc-students-demo';
 function loadDemo(): Student[] {
   try {
     const raw = localStorage.getItem(DEMO_KEY);
-    if (raw) return JSON.parse(raw) as Student[];
+    if (raw) {
+      const cached = JSON.parse(raw) as Student[];
+      const template = new Map(getDemoStudents().map((s) => [s.id, s]));
+      const merged = cached.map((s) => {
+        const t = template.get(s.id);
+        if (!t) return s;
+        return {
+          ...s,
+          prenom: t.prenom,
+          nom: t.nom,
+          email: t.email,
+          photoURL: t.photoURL ?? s.photoURL,
+        };
+      });
+      return attachStudentPhotos(merged);
+    }
   } catch {
     /* ignore */
   }
@@ -64,7 +80,8 @@ export async function buildClientEmbeddingsFromPhotos(students: Student[]): Prom
 
 export async function fetchStudentsByGroupe(groupe: string): Promise<Student[]> {
   if (isDemoMode) {
-    return loadDemo().filter((s) => s.groupe === groupe || groupe === 'all');
+    const list = loadDemo().filter((s) => s.groupe === groupe || groupe === 'all');
+    return attachStudentPhotos(list);
   }
   const byGroupe = query(
     collection(db, ATTENDANCE_COLLECTIONS.students),
