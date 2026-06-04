@@ -3,7 +3,7 @@ import { Building2, ArrowRight } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { useEstablishmentStore } from '@/store/establishmentStore';
 import { ESTABLISHMENTS } from '@/lib/establishments';
-import { OFPPT_PALETTE } from '@/lib/themeColors';
+import { OFPPT_LOGO } from '@/lib/themeColors';
 import type { EstablishmentId } from '@/types';
 
 export function WelcomePage() {
@@ -58,7 +58,7 @@ export function WelcomePage() {
         <Card
           hover
           onClick={() => enterSpace('ofppt')}
-          className="relative overflow-hidden border-2 border-transparent hover:border-[#1a4480] transition-all cursor-pointer group"
+          className="relative overflow-hidden border-2 border-transparent transition-all cursor-pointer group hover:border-[var(--ofppt-logo-blue,#004b91)]"
         >
           <div className="flex flex-col items-center text-center p-4">
             <img
@@ -66,7 +66,7 @@ export function WelcomePage() {
               alt={ofppt.logoAlt}
               className="h-20 w-auto max-w-[180px] object-contain mb-4"
             />
-            <h2 className="text-lg font-bold" style={{ color: OFPPT_PALETTE[400] }}>
+            <h2 className="text-lg font-bold" style={{ color: OFPPT_LOGO.blue }}>
               Espace OFPPT
             </h2>
             <p className="text-xs text-neutral-500 mt-1 text-center leading-snug px-1">
@@ -84,7 +84,7 @@ export function WelcomePage() {
             </ul>
             <span
               className="inline-flex items-center gap-1 text-xs font-semibold mt-5 group-hover:gap-2 transition-all"
-              style={{ color: OFPPT_PALETTE[400] }}
+              style={{ color: OFPPT_LOGO.blue }}
             >
               Entrer <ArrowRight size={14} />
             </span>

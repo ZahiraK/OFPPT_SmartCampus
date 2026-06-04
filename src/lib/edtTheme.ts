@@ -1,5 +1,5 @@
 import type { EstablishmentId } from '@/types';
-import { CMC_PALETTE, OFPPT_PALETTE } from './themeColors';
+import { CMC_PALETTE, OFPPT_LOGO, OFPPT_PALETTE } from './themeColors';
 import { resolveEdtEstablishmentId } from './edtEstablishment';
 
 /** Couleurs grille EDT — CMC (inchangé) */
@@ -17,13 +17,13 @@ export const CMC_EDT_COLORS = {
   white: 'FFFFFF',
 } as const;
 
-/** Couleurs grille EDT — espace OFPPT (bleu logo + accent vert) */
+/** Couleurs grille EDT — alignées sur le logo OFPPT (bleu + vert losange) */
 export const OFPPT_EDT_COLORS = {
-  primary: '1A4480',
-  primary50: 'EEF3F9',
-  primary100: 'DCE8F4',
-  primary200: 'B9CFE9',
-  primary500: '153666',
+  primary: OFPPT_LOGO.blue.replace('#', '').toUpperCase(),
+  primary50: 'EEF5FB',
+  primary100: 'D4E6F4',
+  primary200: 'A3C8E6',
+  primary500: '003D74',
   neutral50: 'F5F7FA',
   neutral100: 'E8ECF0',
   neutral200: 'D4DCE4',

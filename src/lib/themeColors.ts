@@ -19,18 +19,29 @@ export const CMC_PALETTE: PrimaryPalette = {
   900: '#0e3d47',
 };
 
-/** Bleu, vert et gris inspirés du logo OFPPT */
+/**
+ * Couleurs du logo OFPPT (public/ofppt-logo.png) :
+ * losange gauche = vert · centre = gris · droit + texte « OFPPT » = bleu marine
+ */
+/** Valeurs dominantes extraites de public/ofppt-logo.png */
+export const OFPPT_LOGO = {
+  blue: '#004b91',
+  green: '#008a45',
+  gray: '#a2a3a5',
+} as const;
+
+/** Palette primary dérivée du bleu du logo (ne pas confondre avec le teal CMC) */
 export const OFPPT_PALETTE: PrimaryPalette = {
-  50: '#eef3f9',
-  100: '#dce8f4',
-  200: '#b9cfe9',
-  300: '#6b94c4',
-  400: '#1a4480',
-  500: '#153666',
-  600: '#102850',
-  700: '#0b1c3a',
-  800: '#071327',
-  900: '#040c19',
+  50: '#eef5fb',
+  100: '#d4e6f4',
+  200: '#a3c8e6',
+  300: '#5a94c9',
+  400: OFPPT_LOGO.blue,
+  500: '#003d74',
+  600: '#002f5a',
+  700: '#002241',
+  800: '#001528',
+  900: '#000a14',
 };
 
 const PALETTES: Record<EstablishmentId, PrimaryPalette> = {
@@ -49,10 +60,10 @@ const THEME_META: Record<
     shadowRgb: '43, 170, 188',
   },
   ofppt: {
-    accent: '#5fad47',
-    muted: '#8a9499',
-    bgApp: '#f5f7fa',
-    shadowRgb: '26, 68, 128',
+    accent: OFPPT_LOGO.green,
+    muted: OFPPT_LOGO.gray,
+    bgApp: '#f2f6fb',
+    shadowRgb: '0, 75, 145',
   },
 };
 
@@ -69,7 +80,6 @@ export function applyPrimaryPalette(id: EstablishmentId) {
 
   root.style.setProperty('--brand', palette[400]);
   root.style.setProperty('--brand-light', palette[50]);
-  root.style.setProperty('--brand-accent', meta.accent);
   root.style.setProperty('--brand-muted', meta.muted);
   root.style.setProperty('--bg-app', meta.bgApp);
   root.style.setProperty(
@@ -80,6 +90,18 @@ export function applyPrimaryPalette(id: EstablishmentId) {
     '--shadow-card-hover',
     `0 4px 16px 0 rgba(${meta.shadowRgb}, 0.15)`
   );
+
+  if (id === 'ofppt') {
+    root.style.setProperty('--ofppt-logo-blue', OFPPT_LOGO.blue);
+    root.style.setProperty('--ofppt-logo-green', OFPPT_LOGO.green);
+    root.style.setProperty('--ofppt-logo-gray', OFPPT_LOGO.gray);
+    root.style.setProperty('--brand-accent', OFPPT_LOGO.green);
+  } else {
+    root.style.setProperty('--brand-accent', meta.accent);
+    root.style.removeProperty('--ofppt-logo-blue');
+    root.style.removeProperty('--ofppt-logo-green');
+    root.style.removeProperty('--ofppt-logo-gray');
+  }
 }
 
 export function resetPrimaryPalette() {

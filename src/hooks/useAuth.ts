@@ -124,6 +124,7 @@ export function useAuth() {
       const demoLogin = attemptDemoLogin(email, password, role, est);
       if (isDemoMode) {
         if (!demoLogin) return { success: false, error: 'Identifiants incorrects' };
+        applyEstablishmentTheme(est);
         setUser(demoLogin.user);
         return {
           success: true,
@@ -135,6 +136,7 @@ export function useAuth() {
       try {
         const cred = await signInWithEmailAndPassword(auth, email, password);
         const profile = await resolveFirestoreUser(cred.user.uid, cred.user.email, role);
+        applyEstablishmentTheme(profile.establishmentId ?? est);
         setUser({ ...profile, establishmentId: profile.establishmentId ?? est });
         return {
           success: true,
@@ -143,6 +145,7 @@ export function useAuth() {
         };
       } catch {
         if (demoLogin) {
+          applyEstablishmentTheme(est);
           setUser(demoLogin.user);
           return {
             success: true,

@@ -8,7 +8,8 @@ import type { EstablishmentId } from '@/types';
 export function useEstablishmentId(): EstablishmentId {
   const userEst = useAuthStore((s) => s.user?.establishmentId);
   const storeEst = useEstablishmentStore((s) => s.establishmentId);
-  return userEst ?? storeEst ?? 'cmc';
+  /** L’espace choisi sur l’accueil prime (évite un ancien compte CMC en cache avec palette teal) */
+  return storeEst ?? userEst ?? 'cmc';
 }
 
 /** Applique la palette (CMC ou OFPPT) dès qu’un utilisateur est connecté */

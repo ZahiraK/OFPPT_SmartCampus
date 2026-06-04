@@ -84,6 +84,19 @@ body {
   background-size: 24px 24px;
 }
 
+/* Espace OFPPT uniquement — teintes du logo (bleu / vert / gris) */
+[data-establishment='ofppt'] .bg-dot-grid {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--ofppt-logo-blue, #004b91) 10%, transparent) 1px,
+    transparent 1px
+  );
+}
+
+[data-establishment='ofppt'] ::selection {
+  background-color: color-mix(in srgb, var(--ofppt-logo-blue, #004b91) 28%, transparent);
+}
+
 @keyframes select-drop {
   from {
     opacity: 0;
