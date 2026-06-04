@@ -1,0 +1,14 @@
+Fichiers d'import démo (régénérer : npm run generate:import-files)
+====================================================================
+
+1) NOTES — import-notes-M205-groupe-digital-1.xlsx
+   - Formateur : karim.bennani@cmc.ma / demo123
+   - Menu Notes → Groupe Digital 1 → module M205 → onglet Excel → importer
+   - Format Etat OFPPT : Cef, Nom & Prénom, notes CC1–CC3, EFM (6 stagiaires)
+
+2) EDT — import-edt-cmc.xlsx
+   - Chef de pôle : chef.pole@cmc.ma / demo123
+   - Gestion EDT → choisir la semaine → Importer
+   - Grille par feuille (DEVWFS201, DEVWFS202, …) : remplir module / formateur / salle
+
+Copies automatiques dans le dossier Téléchargements (Downloads).

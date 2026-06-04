@@ -38,7 +38,7 @@ export const DIGITAL_FILIERES: DigitalFiliereDef[] = [
 /** Classes livrées en démo (le chef de pôle peut en ajouter d’autres) */
 export const DIGITAL_GROUPES_SEED: DigitalGroupeDef[] = [
   { code: 'DEVWFS201', name: 'DEV WFS 201', filiereCode: 'DEV', groupeId: 'grp-dev-201', annee: '1' },
-  { code: 'DEVWFS202', name: 'DEV WFS 202', filiereCode: 'DEV', groupeId: 'grp-digital-1', annee: '2' },
+  { code: 'DEVWFS202', name: 'DEV WFS 202', filiereCode: 'DEV', groupeId: 'grp-fil-digital-dev-1', annee: '2' },
   { code: 'DEVWFS203', name: 'DEV WFS 203', filiereCode: 'DEV', groupeId: 'grp-dev-203', annee: '2' },
   { code: 'IDG101', name: 'ID Groupe 101', filiereCode: 'ID', groupeId: 'grp-id-101', annee: '1' },
   { code: 'IDG102', name: 'ID Groupe 102', filiereCode: 'ID', groupeId: 'grp-id-102', annee: '2' },

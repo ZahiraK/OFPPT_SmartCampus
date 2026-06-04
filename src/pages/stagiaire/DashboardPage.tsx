@@ -50,7 +50,7 @@ export function StagiaireDashboard() {
       </Card>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <StatCard icon={<ClipboardCheck size={22} />} label="Absences" value="2/20" trend={{ value: '-1 ce mois', up: true }} />
+        <StatCard icon={<ClipboardCheck size={22} />} label="Absences" value="2" trend={{ value: '-1 ce mois', up: true }} />
         <StatCard icon={<Calendar size={22} />} label="Sessions aujourd'hui" value={String(todaySessions.length)} iconBg="bg-amber-100 text-warning" />
         <Link to="/stagiaire/notes" className="block relative">
           <StatCard icon={<GraduationCap size={22} />} label="Notes moyenne" value={notesAvg} iconBg="bg-green-100 text-success" />

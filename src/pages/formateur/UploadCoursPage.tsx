@@ -2,38 +2,107 @@ import { useState, useMemo, useRef, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Upload, Megaphone, ClipboardList, FileText } from 'lucide-react';
 import { ResourceTypeTabs } from '@/components/shared/ResourceTypeTabs';
+import { PublicationTypePicker } from '@/components/formateur/PublicationTypePicker';
 import { toast } from 'sonner';
 import { Card } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Select';
 import { ClassSelectCard } from '@/components/formateur/ClassSelectCard';
-import { getFormateurClasses, getFormateurClassById } from '@/lib/formateurClasses';
-import { buildFileUrlForDemo, MAX_STORED_FILE_BYTES } from '@/lib/classResources';
+import { ensureFormateurDemoAssignment } from '@/lib/chefPoleAssignments';
+import {
+  getClassesForUploadPage,
+  getFormateurClassById,
+  type FormateurClass,
+} from '@/lib/formateurClasses';
+import {
+  buildFileUrlForDemo,
+  getResourcesForClass,
+  getStagiaireClassId,
+  MAX_STORED_FILE_BYTES,
+} from '@/lib/classResources';
 import { getModulesForClass } from '@/lib/stagiaireModules';
 import { useClassResources } from '@/hooks/useClassResources';
 import { useAuth } from '@/hooks/useAuth';
 import { PageBackButton } from '@/components/shared/PageBackButton';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import type { CoursFile, CoursResourceType } from '@/types';
+import type { CoursResourceType } from '@/types';
+
+const MODE_HINTS: Record<CoursResourceType, string> = {
+  cours: t.formateur.uploadCoursHint,
+  tp: t.formateur.uploadTpHint,
+  announcement:
+    'Rédigez une annonce visible par les stagiaires du module (séance, salle, rappel…)',
+};
+
+const FILE_ACCEPT =
+  '.pdf,.doc,.docx,.ppt,.pptx,.zip,.rar,.png,.jpg,.jpeg,.txt,.xlsx,.xls';
+
+const TAB_LABELS: Record<CoursResourceType, string> = {
+  cours: t.formateur.publishCours,
+  tp: t.formateur.publishTp,
+  announcement: t.formateur.publishAnnouncement,
+};
 
 export function UploadCoursPage() {
   const [searchParams] = useSearchParams();
   const preselectId = searchParams.get('class');
   const { user } = useAuth();
   const formateurId = user?.uid;
-  const classes = getFormateurClasses(formateurId);
-  const [selectedClassId, setSelectedClassId] = useState<string | null>(
-    () =>
-      preselectId && getFormateurClassById(preselectId, formateurId) ? preselectId : null
-  );
-  const classroom = selectedClassId
-    ? getFormateurClassById(selectedClassId, formateurId)
-    : undefined;
-  const { items, publish } = useClassResources(selectedClassId ?? undefined);
+  const formateurEmail = user?.email;
 
-  const [mode, setMode] = useState<CoursResourceType>('cours');
+  useEffect(() => {
+    if (formateurId) ensureFormateurDemoAssignment(formateurId, formateurEmail);
+  }, [formateurId, formateurEmail]);
+
+  const classes = useMemo(
+    () => getClassesForUploadPage(formateurId, formateurEmail),
+    [formateurId, formateurEmail]
+  );
+
+  const classesWithCounts = useMemo(
+    () =>
+      classes.map((cls) => ({
+        ...cls,
+        resourcesCount: getResourcesForClass(getStagiaireClassId(cls.id)).length,
+      })),
+    [classes]
+  );
+
+  const [publishType, setPublishType] = useState<CoursResourceType>('cours');
+  const [selectedClassId, setSelectedClassId] = useState<string | null>(() => {
+    if (preselectId && getFormateurClassById(preselectId, formateurId, formateurEmail)) {
+      return getStagiaireClassId(preselectId);
+    }
+    return null;
+  });
+
+  const classroom = selectedClassId
+    ? getFormateurClassById(selectedClassId, formateurId, formateurEmail) ??
+      classesWithCounts.find((c) => c.id === selectedClassId || getStagiaireClassId(c.id) === selectedClassId)
+    : undefined;
+
+  const resourceClassId = classroom ? getStagiaireClassId(classroom.id) : undefined;
+  const { publish } = useClassResources(resourceClassId);
+
+  const classModules = useMemo(
+    () => (resourceClassId ? getModulesForClass(resourceClassId) : []),
+    [resourceClassId]
+  );
+
+  const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!resourceClassId || classModules.length === 0) {
+      setSelectedModuleId(null);
+      return;
+    }
+    setSelectedModuleId((prev) =>
+      prev && classModules.some((m) => m.id === prev) ? prev : classModules[0].id
+    );
+  }, [resourceClassId, classModules]);
+
   const [fileName, setFileName] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [publishing, setPublishing] = useState(false);
@@ -43,32 +112,50 @@ export function UploadCoursPage() {
   const [announceBody, setAnnounceBody] = useState('');
 
   const formateurName = user?.displayName ?? 'Formateur';
-  const classModules = useMemo(
-    () => (classroom ? getModulesForClass(classroom.id) : []),
-    [classroom]
+  const selectedModule = useMemo(
+    () => classModules.find((m) => m.id === selectedModuleId),
+    [classModules, selectedModuleId]
   );
-  const [selectedModuleId, setSelectedModuleId] = useState('mod-react');
 
-  useEffect(() => {
-    if (classModules.length > 0) setSelectedModuleId(classModules[0].id);
-  }, [classroom?.id, classModules]);
+  const moduleOptions = useMemo(
+    () =>
+      classModules.map((m) => ({
+        value: m.id,
+        label: `${m.shortLabel} — ${m.name}`,
+      })),
+    [classModules]
+  );
 
   useEffect(() => {
     setSelectedFile(null);
     setFileName('');
-  }, [mode]);
+    setAnnounceTitle('');
+    setAnnounceBody('');
+  }, [publishType, selectedModuleId, selectedClassId]);
 
   const publishBase = useMemo(() => {
-    if (!classroom) return null;
-    const mod = classModules.find((m) => m.id === selectedModuleId) ?? classModules[0];
+    if (!classroom || !selectedModule) return null;
     return {
-      classId: classroom.id,
+      classId: resourceClassId ?? classroom.id,
       groupeCode: classroom.code,
       formateurName,
-      moduleId: mod?.id ?? 'mod-react',
-      moduleName: mod?.shortLabel ?? 'React',
+      moduleId: selectedModule.id,
+      moduleName: selectedModule.shortLabel,
     };
-  }, [classroom, formateurName, classModules, selectedModuleId]);
+  }, [classroom, formateurName, resourceClassId, selectedModule]);
+
+  const selectClass = (cls: FormateurClass) => {
+    setSelectedClassId(getStagiaireClassId(cls.id));
+  };
+
+  const leaveClass = () => {
+    setSelectedClassId(null);
+    setSelectedModuleId(null);
+    setSelectedFile(null);
+    setFileName('');
+    setAnnounceTitle('');
+    setAnnounceBody('');
+  };
 
   const applySelectedFile = (file: File) => {
     setSelectedFile(file);
@@ -89,7 +176,7 @@ export function UploadCoursPage() {
   };
 
   const handlePublishUpload = async () => {
-    if (!publishBase || (mode !== 'cours' && mode !== 'tp')) return;
+    if (!publishBase || publishType === 'announcement') return;
     if (!selectedFile) {
       toast.error(t.formateur.fileRequired);
       return;
@@ -98,12 +185,14 @@ export function UploadCoursPage() {
     try {
       const url = await buildFileUrlForDemo(selectedFile);
       if (selectedFile.size > MAX_STORED_FILE_BYTES) {
-        toast.info('Fichier > 2 Mo : le téléchargement reste disponible sur cet appareil pendant la session.');
+        toast.info(
+          'Fichier > 2 Mo : le téléchargement reste disponible sur cet appareil pendant la session.'
+        );
       }
       publish({
         ...publishBase,
-        name: selectedFile.name,
-        type: mode,
+        name: fileName.trim() || selectedFile.name,
+        type: publishType,
         url,
       });
       setSelectedFile(null);
@@ -135,6 +224,19 @@ export function UploadCoursPage() {
     toast.success(`Annonce publiée — ${classroom?.code}`);
   };
 
+  const contentTabs = useMemo(
+    () => [
+      { id: 'cours' as const, label: t.formateur.publishCours, icon: FileText },
+      { id: 'tp' as const, label: t.formateur.publishTp, icon: ClipboardList },
+      {
+        id: 'announcement' as const,
+        label: t.formateur.publishAnnouncement,
+        icon: Megaphone,
+      },
+    ],
+    []
+  );
+
   if (!classroom) {
     return (
       <div className="space-y-6">
@@ -143,84 +245,83 @@ export function UploadCoursPage() {
           <h1 className="text-xl font-bold text-neutral-800">{t.nav.uploadCours}</h1>
           <p className="text-sm text-neutral-500 mt-1">{t.formateur.selectClassHint}</p>
         </div>
+
+        <PublicationTypePicker value={publishType} onChange={setPublishType} />
+
         <section>
           <h2 className="text-sm font-semibold text-neutral-500 uppercase tracking-wide mb-4">
-            {t.formateur.selectClassToPublish}
+            {t.formateur.chooseGroupHeading}
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {classes.map((cls) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {classesWithCounts.map((cls) => (
               <ClassSelectCard
                 key={cls.id}
                 classroom={cls}
-                onSelect={(c) => setSelectedClassId(c.id)}
+                onSelect={selectClass}
               />
             ))}
           </div>
+          {classesWithCounts.length === 0 && (
+            <p className="text-sm text-neutral-500 mt-3">
+              Aucun groupe disponible pour ce compte formateur.
+            </p>
+          )}
         </section>
       </div>
     );
   }
 
-  const uploadHint = mode === 'cours' ? t.formateur.uploadCoursHint : t.formateur.uploadTpHint;
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageBackButton fallbackTo="/formateur/dashboard" />
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-neutral-800">{t.nav.uploadCours}</h1>
-          <p className="text-sm text-neutral-500 mt-1">{t.formateur.visibleToStagiaires}</p>
-        </div>
-        <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedClassId(null)}>
+        <Button type="button" variant="ghost" size="sm" onClick={leaveClass}>
           {t.formateur.changeClass}
         </Button>
       </div>
 
       <div
-        className="rounded-xl text-white p-5 shadow-card"
+        className="rounded-xl text-white p-5 shadow-card min-h-[5rem] flex flex-col justify-center"
         style={{ backgroundColor: classroom.color }}
       >
-        <p className="text-white/80 text-xs uppercase tracking-wider">{t.formateur.publishFor}</p>
-        <p className="text-2xl font-extrabold mt-1">{classroom.code}</p>
-        <p className="text-white/95 font-medium">{classroom.title}</p>
+        <p className="text-white/80 text-xs uppercase tracking-wider">
+          {t.formateur.publishFor}
+        </p>
+        <p className="text-2xl font-extrabold mt-1 tracking-tight">{classroom.code}</p>
+        <p className="text-white/95 font-medium text-sm mt-1">{classroom.title}</p>
       </div>
 
-      <div className="max-w-md">
+      <div>
         <label className="block text-sm font-medium text-neutral-700 mb-1.5">
           {t.formateur.selectModule}
         </label>
-        <select
-          value={selectedModuleId}
-          onChange={(e) => setSelectedModuleId(e.target.value)}
-          className="w-full h-10 px-3 rounded-lg border border-neutral-200 bg-white text-sm focus:border-primary-400 focus:outline-none"
-        >
-          {classModules.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.shortLabel} — {m.name}
-            </option>
-          ))}
-        </select>
+        <Select
+          value={selectedModuleId ?? ''}
+          onChange={setSelectedModuleId}
+          options={moduleOptions}
+          placeholder={t.formateur.selectModule}
+          className="w-full max-w-md"
+          aria-label={t.formateur.selectModule}
+        />
       </div>
 
       <ResourceTypeTabs
-        tabs={[
-          { id: 'cours', label: t.formateur.publishCours, icon: FileText },
-          { id: 'tp', label: t.formateur.publishTp, icon: ClipboardList },
-          { id: 'announcement', label: t.formateur.publishAnnouncement, icon: Megaphone },
-        ]}
-        active={mode}
-        onChange={setMode}
-        ariaLabel={t.nav.uploadCours}
+        tabs={contentTabs}
+        active={publishType}
+        onChange={setPublishType}
+        ariaLabel={t.formateur.publicationTypes}
       />
 
-      <Card>
-        {(mode === 'cours' || mode === 'tp') && (
+      <Card className="border border-neutral-200 shadow-card">
+        <p className="text-sm text-neutral-600 mb-4">{MODE_HINTS[publishType]}</p>
+
+        {(publishType === 'cours' || publishType === 'tp') && (
           <>
             <input
               ref={fileInputRef}
               type="file"
               className="sr-only"
-              accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.rar,.png,.jpg,.jpeg,.txt,.xlsx,.xls"
+              accept={FILE_ACCEPT}
               onChange={onFileInputChange}
             />
             <div
@@ -240,52 +341,43 @@ export function UploadCoursPage() {
               onDragLeave={() => setDragOver(false)}
               onDrop={onDrop}
               className={cn(
-                'border-2 border-dashed rounded-xl p-10 text-center cursor-pointer transition-colors',
+                'border-2 border-dashed rounded-xl p-10 text-center cursor-pointer transition-colors bg-white',
                 dragOver
-                  ? 'border-primary-500 bg-primary-100'
-                  : 'border-primary-300 hover:bg-primary-50'
+                  ? 'border-primary-500 bg-primary-50'
+                  : 'border-primary-200 hover:border-primary-300'
               )}
             >
-              <Upload className="mx-auto text-primary-400 mb-2" size={32} />
-              <p className="text-sm font-medium text-neutral-700">{t.formateur.chooseFile}</p>
-              <p className="text-xs text-neutral-500 mt-1">{uploadHint}</p>
-              <p className="text-xs text-neutral-400 mt-2">
-                {classroom.code} · {mode === 'cours' ? t.formateur.publishCours : t.formateur.publishTp}
+              <Upload className="mx-auto text-primary-400 mb-3" size={32} />
+              <p className="text-sm font-semibold text-neutral-800">
+                {t.formateur.chooseFile}
+              </p>
+              <p className="text-xs text-neutral-500 mt-2">{MODE_HINTS[publishType]}</p>
+              <p className="text-xs text-primary-600 mt-1 font-medium">
+                {classroom.code} — {TAB_LABELS[publishType]}
               </p>
             </div>
             {selectedFile && (
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-neutral-50 border border-neutral-200 px-3 py-2">
-                <div className="min-w-0">
-                  <p className="text-xs text-neutral-500">{t.formateur.selectedFile}</p>
-                  <p className="text-sm font-medium text-neutral-800 truncate">{selectedFile.name}</p>
-                  <p className="text-xs text-neutral-400">
-                    {(selectedFile.size / 1024).toFixed(1)} Ko
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setSelectedFile(null);
-                    setFileName('');
-                  }}
-                >
-                  {t.common.cancel}
-                </Button>
-              </div>
+              <p className="text-sm text-neutral-600 mt-3 truncate">
+                {t.formateur.selectedFile} :{' '}
+                <span className="font-medium">{selectedFile.name}</span>
+              </p>
             )}
             <div className="mt-4">
               <Input
                 label={t.formateur.fileNameLabel}
                 value={fileName}
                 onChange={(e) => setFileName(e.target.value)}
-                placeholder={mode === 'cours' ? 'ex. Cours_Chapitre3.pdf' : 'ex. TP_Hooks.zip'}
-                readOnly={!!selectedFile}
+                placeholder={
+                  publishType === 'cours' ? 'ex. Cours_Chapitre3.pdf' : 'ex. TP_Hooks.zip'
+                }
               />
             </div>
             <div className="flex flex-wrap gap-2 mt-4">
-              <Button type="button" variant="secondary" onClick={() => fileInputRef.current?.click()}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => fileInputRef.current?.click()}
+              >
                 {t.formateur.chooseFile}
               </Button>
               <Button onClick={handlePublishUpload} disabled={!selectedFile || publishing}>
@@ -295,7 +387,7 @@ export function UploadCoursPage() {
           </>
         )}
 
-        {mode === 'announcement' && (
+        {publishType === 'announcement' && (
           <div className="space-y-4">
             <Input
               label={t.formateur.announcementTitle}
@@ -310,8 +402,8 @@ export function UploadCoursPage() {
               <textarea
                 value={announceBody}
                 onChange={(e) => setAnnounceBody(e.target.value)}
-                rows={4}
-                className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm focus:border-primary-400 focus:ring-1 focus:ring-primary-400/30 focus:outline-none"
+                rows={5}
+                className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm bg-white focus:border-primary-400 focus:ring-1 focus:ring-primary-400/30 focus:outline-none"
                 placeholder="La séance de demain est annulée. Reprise lundi…"
               />
             </div>
@@ -319,51 +411,6 @@ export function UploadCoursPage() {
           </div>
         )}
       </Card>
-
-      <section>
-        <h2 className="font-bold text-neutral-800 mb-3">
-          Publié pour {classroom.code} ({items.length})
-        </h2>
-        <div className="space-y-2">
-          {items.map((f) => (
-            <ResourceRow key={f.id} item={f} />
-          ))}
-          {items.length === 0 && (
-            <p className="text-sm text-neutral-500">Aucune publication pour ce groupe.</p>
-          )}
-        </div>
-      </section>
     </div>
-  );
-}
-
-function ResourceRow({ item }: { item: CoursFile }) {
-  const variant =
-    item.type === 'announcement' ? 'warning' : item.type === 'tp' ? 'info' : 'neutral';
-  const typeLabel =
-    item.type === 'announcement'
-      ? t.formateur.publishAnnouncement
-      : item.type === 'tp'
-        ? t.formateur.publishTp
-        : t.formateur.publishCours;
-
-  return (
-    <Card className="!py-3">
-      <div className="flex justify-between items-start gap-3">
-        <div>
-          <p className="font-medium text-sm text-neutral-800">{item.name}</p>
-          {item.content && (
-            <p className="text-xs text-neutral-600 mt-1 line-clamp-2">{item.content}</p>
-          )}
-          <div className="flex flex-wrap gap-1 mt-1">
-            {item.moduleName && <Badge variant="info">{item.moduleName}</Badge>}
-            <Badge variant={variant}>{typeLabel}</Badge>
-          </div>
-        </div>
-        <span className="text-xs text-neutral-400 shrink-0">
-          {item.uploadDate.toLocaleDateString('fr-FR')}
-        </span>
-      </div>
-    </Card>
   );
 }

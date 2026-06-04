@@ -16,10 +16,15 @@ const STORAGE_KEY = 'cmc-class-resources';
 
 const GROUPE_TO_CLASS: Record<string, string> = {
   'grp-digital-1': 'cls-dev101',
+  'grp-fil-digital-dev-1': 'cls-digital-g1',
+  'grp-fil-digital-dev-2': 'cls-digital-g1',
+  'grp-fil-digital-dev-3': 'cls-digital-g1',
+  'Digital-groupe1': 'cls-digital-g1',
 };
 
 export function getStagiaireClassId(groupeId?: string): string {
-  if (groupeId && GROUPE_TO_CLASS[groupeId]) return GROUPE_TO_CLASS[groupeId];
+  if (!groupeId) return 'cls-digital-g1';
+  if (GROUPE_TO_CLASS[groupeId]) return GROUPE_TO_CLASS[groupeId];
   return 'cls-dev101';
 }
 

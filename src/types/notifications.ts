@@ -6,7 +6,10 @@ export type NotificationType =
   | 'CONVOCATION'
   | 'JUSTIFICATION_PENDING'
   | 'JUSTIFICATION_APPROVED'
-  | 'JUSTIFICATION_REJECTED';
+  | 'JUSTIFICATION_REJECTED'
+  | 'ATTESTATION_PROCESSING'
+  | 'ATTESTATION_APPROVED'
+  | 'ATTESTATION_REJECTED';
 
 export interface AppNotification {
   id: string;

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { ScanFace, Info, ArrowLeft } from 'lucide-react';
+import { ScanFace, Info, ArrowLeft, ListChecks } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -48,10 +48,64 @@ function findRowIndex(rows: StagRow[], match: FaceMatchResult): number {
   return rows.findIndex((r) => r.name.toLowerCase().trim() === target);
 }
 
+type PresenceMode = 'presentiel' | 'enligne';
+
+function modeFromParam(value: string | null): PresenceMode | null {
+  if (value === 'presentiel' || value === 'enligne') return value;
+  return null;
+}
+
+function defaultModeForSession(session: Session): PresenceMode {
+  return session.type === 'online' ? 'enligne' : 'presentiel';
+}
+
+function SessionPresencePicker({
+  session,
+  onOpen,
+}: {
+  session: Session;
+  onOpen: (mode: PresenceMode) => void;
+}) {
+  const suggested = defaultModeForSession(session);
+  return (
+    <div className="p-3 rounded-lg border border-neutral-200 bg-white">
+      <p className="font-medium text-neutral-800">{sessionLabel(session)}</p>
+      <p className="text-xs text-neutral-500 mt-0.5 mb-3">
+        {session.groupeName ?? session.groupeId} · {session.salle}
+        {session.type ? ` · ${session.type}` : ''}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          className="gap-1.5"
+          variant={suggested === 'presentiel' ? 'primary' : 'secondary'}
+          onClick={() => onOpen('presentiel')}
+        >
+          <ScanFace size={16} />
+          {t.presence.presentiel}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          className="gap-1.5"
+          variant={suggested === 'enligne' ? 'primary' : 'secondary'}
+          onClick={() => onOpen('enligne')}
+        >
+          <ListChecks size={16} />
+          {t.presence.enLigne}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function PresenceSessionPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const user = useAuthStore((s) => s.user);
-  const [mode, setMode] = useState<'presentiel' | 'enligne'>('presentiel');
+  const [mode, setMode] = useState<PresenceMode>(
+    () => modeFromParam(searchParams.get('mode')) ?? 'presentiel'
+  );
   const [rows, setRows] = useState<StagRow[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
@@ -61,7 +115,28 @@ export function PresenceSessionPage() {
   const [todaySessions, setTodaySessions] = useState<Session[]>([]);
   const { data: allSessions } = useCollection<Session>(COLLECTIONS.sessions);
 
-  const sessionId = searchParams.get('sessionId') ?? activeSession?.id ?? '';
+  const sessionId = searchParams.get('sessionId') ?? '';
+
+  const goBackToSessions = useCallback(() => {
+    setActiveSession(null);
+    setStudents([]);
+    setRows([]);
+    setSearch('');
+    setSearchParams({});
+  }, [setSearchParams]);
+
+  const openSession = useCallback(
+    (id: string, presenceMode: PresenceMode) => {
+      setMode(presenceMode);
+      setSearchParams({ sessionId: id, mode: presenceMode });
+    },
+    [setSearchParams]
+  );
+
+  useEffect(() => {
+    const m = modeFromParam(searchParams.get('mode'));
+    if (m) setMode(m);
+  }, [searchParams]);
 
   useEffect(() => {
     (async () => {
@@ -74,6 +149,9 @@ export function PresenceSessionPage() {
   useEffect(() => {
     (async () => {
       if (!sessionId) {
+        setActiveSession(null);
+        setStudents([]);
+        setRows([]);
         setLoading(false);
         return;
       }
@@ -90,13 +168,18 @@ export function PresenceSessionPage() {
       }
 
       setActiveSession(session);
+      if (!modeFromParam(searchParams.get('mode'))) {
+        const defaultM = defaultModeForSession(session);
+        setMode(defaultM);
+        setSearchParams({ sessionId: session.id, mode: defaultM }, { replace: true });
+      }
       const groupe = resolveGroupeForSession(session);
       const list = await fetchStudentsByGroupe(groupe);
       setStudents(list);
       setRows(studentsToRows(list));
       setLoading(false);
     })();
-  }, [sessionId, allSessions, todaySessions]);
+  }, [sessionId, allSessions, todaySessions, setSearchParams]);
 
   const markPresentFromScan = useCallback(
     (match: FaceMatchResult) => {
@@ -151,21 +234,21 @@ export function PresenceSessionPage() {
         <h1 className="text-xl font-bold text-neutral-800 mb-4">Séance de présence</h1>
         <Card className="mb-4">
           <p className="text-sm text-neutral-600 mb-4">
-            Choisissez une séance de l&apos;emploi du temps (aujourd&apos;hui) pour lancer la caméra de
-            cette classe.
+            Choisissez une séance, puis le mode : <strong>présentiel</strong> (scan facial) ou{' '}
+            <strong>en ligne</strong> (cases à cocher).
           </p>
-          <div className="space-y-2">
-            {todaySessions.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                className="w-full text-left p-3 rounded-lg border border-neutral-200 hover:bg-primary-50"
-                onClick={() => setSearchParams({ sessionId: s.id })}
-              >
-                <p className="font-medium">{sessionLabel(s)}</p>
-                <p className="text-xs text-neutral-500">{s.groupeId} · {s.salle}</p>
-              </button>
-            ))}
+          <div className="space-y-3">
+            {todaySessions.length === 0 ? (
+              <p className="text-sm text-neutral-500">Aucune séance prévue aujourd&apos;hui.</p>
+            ) : (
+              todaySessions.map((s) => (
+                <SessionPresencePicker
+                  key={s.id}
+                  session={s}
+                  onOpen={(presenceMode) => openSession(s.id, presenceMode)}
+                />
+              ))
+            )}
           </div>
           <Link
             to="/formateur/dashboard"
@@ -192,17 +275,13 @@ export function PresenceSessionPage() {
             L&apos;identifiant <code className="text-xs bg-neutral-100 px-1 rounded">{sessionId}</code>{' '}
             n&apos;existe pas ou n&apos;est plus valide. Choisissez une séance du jour ci-dessous.
           </p>
-          <div className="space-y-2">
+          <div className="space-y-3">
             {todaySessions.map((s) => (
-              <button
+              <SessionPresencePicker
                 key={s.id}
-                type="button"
-                className="w-full text-left p-3 rounded-lg border border-neutral-200 hover:bg-primary-50"
-                onClick={() => setSearchParams({ sessionId: s.id })}
-              >
-                <p className="font-medium">{sessionLabel(s)}</p>
-                <p className="text-xs text-neutral-500">{s.groupeId} · {s.salle}</p>
-              </button>
+                session={s}
+                onOpen={(presenceMode) => openSession(s.id, presenceMode)}
+              />
             ))}
           </div>
           <Link
@@ -219,18 +298,24 @@ export function PresenceSessionPage() {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-3 mb-4">
-        <Link
-          to="/formateur/dashboard"
+        <button
+          type="button"
+          onClick={goBackToSessions}
           className="inline-flex items-center text-sm text-primary-500 font-medium hover:underline"
         >
           <ArrowLeft size={16} className="mr-1" />
           Séances
-        </Link>
+        </button>
         <h1 className="text-xl font-bold text-neutral-800">Séance de présence</h1>
       </div>
 
       <Card className="mb-4 !bg-neutral-50">
-        <p className="font-bold text-neutral-800">{activeSession.moduleName}</p>
+        <div className="flex flex-wrap items-center gap-2 mb-1">
+          <p className="font-bold text-neutral-800">{activeSession.moduleName}</p>
+          <Badge variant={mode === 'presentiel' ? 'info' : 'warning'}>
+            {mode === 'presentiel' ? t.presence.presentiel : t.presence.enLigne}
+          </Badge>
+        </div>
         <p className="text-sm text-neutral-600">
           Classe : {resolveGroupeForSession(activeSession)} · {activeSession.salle} ·{' '}
           {new Date(activeSession.dateTime).toLocaleString('fr-FR')}
@@ -240,7 +325,9 @@ export function PresenceSessionPage() {
       <select
         className="w-full max-w-md h-10 px-3 border border-neutral-200 rounded-lg mb-4 text-sm"
         value={sessionId}
-        onChange={(e) => setSearchParams({ sessionId: e.target.value })}
+        onChange={(e) =>
+          setSearchParams({ sessionId: e.target.value, mode })
+        }
       >
         {(todaySessions.length ? todaySessions : allSessions).map((s) => (
           <option key={s.id} value={s.id}>
@@ -248,22 +335,6 @@ export function PresenceSessionPage() {
           </option>
         ))}
       </select>
-
-      <div className="flex gap-2 mb-4">
-        {(['presentiel', 'enligne'] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => setMode(m)}
-            className={cn(
-              'px-4 py-2 rounded-lg text-sm font-medium',
-              mode === m ? 'bg-primary-400 text-white' : 'bg-white border border-neutral-200'
-            )}
-          >
-            {m === 'presentiel' ? t.presence.presentiel : t.presence.enLigne}
-          </button>
-        ))}
-      </div>
 
       {mode === 'presentiel' ? (
         <>

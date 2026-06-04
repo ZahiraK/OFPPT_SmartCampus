@@ -554,9 +554,15 @@ export function getDemoGroupesForPole(poleId: string): Groupe[] {
     byId.set(g.id, g);
   }
   for (const def of listDigitalGroupes()) {
-    byId.set(def.groupeId, digitalGroupeToGroupe(def));
+    if (!byId.has(def.groupeId)) {
+      byId.set(def.groupeId, digitalGroupeToGroupe(def));
+    }
   }
-  return Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  return Array.from(byId.values()).sort((a, b) => {
+    if (a.name === 'Groupe Digital 1') return -1;
+    if (b.name === 'Groupe Digital 1') return 1;
+    return a.name.localeCompare(b.name, 'fr');
+  });
 }
 
 export function getDemoSessionsForWeek(): Session[] {

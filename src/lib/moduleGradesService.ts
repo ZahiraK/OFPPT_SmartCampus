@@ -4,6 +4,7 @@ import { COLLECTIONS } from '@/lib/constants';
 import { normalizeModuleGrade } from '@/lib/moduleGrades';
 import { loadStoredGrades, saveStoredGrades } from '@/lib/demoStorage';
 import { getDemoCollection } from '@/lib/demoData';
+import { demoGroupeIdsMatch } from '@/lib/demoGroupeAliases';
 import type { ModuleGrade } from '@/types';
 
 export function gradeDocKey(g: Pick<ModuleGrade, 'stagiaireId' | 'moduleCode' | 'anneeFormation'>): string {
@@ -30,7 +31,7 @@ export function getModuleGradesForClass(
 ): ModuleGrade[] {
   return getAllModuleGrades().filter(
     (g) =>
-      g.groupeId === groupeId &&
+      (isDemoMode ? demoGroupeIdsMatch(g.groupeId, groupeId) : g.groupeId === groupeId) &&
       g.moduleCode === moduleCode &&
       (g.anneeFormation ?? 2) === anneeFormation
   );

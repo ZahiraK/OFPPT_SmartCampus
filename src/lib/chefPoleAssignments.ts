@@ -7,6 +7,7 @@ import {
 } from './edtCatalogScope';
 import { OFPPT_DEMO_FORMATEURS } from './ofpptEdtCatalog';
 import { DEMO_FORMATEURS } from './edtCatalog';
+import { resolveFormateurAppId } from './formateurIdentity';
 import { resolveEdtEstablishmentId } from './edtEstablishment';
 import {
   loadPoleAssignments,
@@ -31,8 +32,14 @@ export function getAssignments(): PoleFormateurAssignment[] {
   return loadPoleAssignments();
 }
 
-export function getAssignmentsForFormateur(formateurId: string): PoleFormateurAssignment[] {
-  return loadPoleAssignments().filter((a) => a.formateurId === formateurId);
+export function getAssignmentsForFormateur(
+  formateurId: string,
+  email?: string
+): PoleFormateurAssignment[] {
+  const canonical = resolveFormateurAppId(formateurId, email);
+  return loadPoleAssignments().filter(
+    (a) => a.formateurId === formateurId || a.formateurId === canonical
+  );
 }
 
 export function getAssignmentForGroupe(groupeId: string): PoleFormateurAssignment | undefined {
@@ -99,7 +106,24 @@ export function getChefPoleAssignmentStats() {
   };
 }
 
-/** Démo : Karim → DEVWFS202 si aucune affectation enregistrée */
+/** Démo : Karim → Groupe Digital 1 si aucune affectation pour ce formateur */
+export function ensureFormateurDemoAssignment(formateurId?: string, email?: string): void {
+  if (!formateurId) return;
+  const canonical = resolveFormateurAppId(formateurId, email);
+  const mine = getAssignmentsForFormateur(formateurId, email);
+  if (mine.length > 0) return;
+
+  const items = loadPoleAssignments();
+  items.push({
+    id: 'aff-form-001-grp-digital-1',
+    formateurId: canonical,
+    groupeId: 'grp-digital-1',
+    moduleIds: ['mod-web', 'mod-react', 'mod-db', 'mod-m205'],
+  });
+  savePoleAssignments(items);
+}
+
+/** Démo : Karim → Groupe Digital 1 si aucune affectation enregistrée (chef de pôle) */
 export function ensureDefaultPoleAssignments(): void {
   if (loadPoleAssignments().length > 0) return;
   const est = resolveEdtEstablishmentId();

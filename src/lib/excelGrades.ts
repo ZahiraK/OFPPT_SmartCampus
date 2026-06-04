@@ -1,14 +1,14 @@
 import * as XLSX from 'xlsx';
 import { labelAnneeFormation, type ReleveExportMeta } from '@/lib/academicYear';
-import { computeModuleGradeFields, parseCcInput } from '@/lib/grades';
+import { parseCcInput } from '@/lib/grades';
 import { hasGradeInput, normalizeModuleGrade } from '@/lib/moduleGrades';
 import { moduleGradeStatus } from '@/lib/stagiaireGrades';
 import type { ModuleGrade, StagiaireRef } from '@/types';
 import {
   buildJuryDemoDevowfsMatrix,
   buildJuryDemoEtatMatrix,
+  computeJuryDemoEtatMoyennes,
   DEMO_JURY_GRADES_BY_CEF,
-  DEMO_GROUP_STAGIAIRES,
 } from '@/lib/demoStagiaires';
 
 export type { ReleveExportMeta };
@@ -570,34 +570,6 @@ export function downloadGradesExcelTemplate(
   );
 }
 
-function juryEtatMoyennes(): { moyenneControles: number; moyenneModule: number }[] {
-  const sorted = [...DEMO_GROUP_STAGIAIRES].sort(rosterSortOrder);
-  return sorted.map((s) => {
-    const [cc1s, cc2s, cc3s, efms] =
-      DEMO_JURY_GRADES_BY_CEF[normalizeCef(s.cef)] ?? ['', '', '', ''];
-    const cc1Absent = parseCcInput(cc1s) === 'absent';
-    const cc2Absent = parseCcInput(cc2s) === 'absent';
-    const cc3Absent = parseCcInput(cc3s) === 'absent';
-    const cc1 = parseCcInput(cc1s);
-    const cc2 = parseCcInput(cc2s);
-    const cc3 = parseCcInput(cc3s);
-    const efm = parseCcInput(efms);
-    const fields = computeModuleGradeFields(
-      cc1 === 'absent' || cc1 === null ? null : cc1,
-      cc2 === 'absent' || cc2 === null ? null : cc2,
-      cc3 === 'absent' || cc3 === null ? null : cc3,
-      efm === 'absent' || efm === null ? null : efm,
-      cc1Absent,
-      cc2Absent,
-      cc3Absent,
-      false
-    );
-    return {
-      moyenneControles: fields.moyenneControles ?? 0,
-      moyenneModule: fields.moyenneModule ?? 0,
-    };
-  });
-}
 
 /** Saisie DEVOWFS — format hackathon, CEF + notes (recommandé jury) */
 export function downloadJuryDemoDevowfsExcel(moduleCode = 'M205'): void {
@@ -611,7 +583,7 @@ export function downloadJuryDemoDevowfsExcel(moduleCode = 'M205'): void {
 /** Export Etat OFPPT — sans CEF, import par ordre des lignes */
 export function downloadJuryDemoEtatExcel(moduleCode = 'M205'): void {
   writeGradesMatrixToExcel(
-    buildJuryDemoEtatMatrix(juryEtatMoyennes()),
+    buildJuryDemoEtatMatrix(computeJuryDemoEtatMoyennes()),
     `Etat-${moduleCode}-groupe-digital-1.xlsx`,
     'Sheet1'
   );

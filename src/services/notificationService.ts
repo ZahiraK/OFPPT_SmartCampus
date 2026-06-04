@@ -27,6 +27,7 @@ function loadDemo(): AppNotification[] {
 
 function saveDemo(list: AppNotification[]) {
   localStorage.setItem(DEMO_KEY, JSON.stringify(list));
+  window.dispatchEvent(new Event('cmc-notifications-updated'));
 }
 
 /** Firestore rejette les champs à `undefined` */
@@ -44,6 +45,7 @@ function toFirestorePayload(payload: AppNotification): Record<string, unknown> {
   if (payload.relatedSessionId !== undefined) out.relatedSessionId = payload.relatedSessionId;
   if (payload.relatedPresenceId !== undefined) out.relatedPresenceId = payload.relatedPresenceId;
   if (payload.relatedStudentId !== undefined) out.relatedStudentId = payload.relatedStudentId;
+  if (payload.linkTo !== undefined) out.linkTo = payload.linkTo;
   return out;
 }
 
@@ -56,6 +58,7 @@ export async function createNotification(input: {
   relatedSessionId?: string;
   relatedPresenceId?: string;
   relatedStudentId?: string;
+  linkTo?: string;
 }): Promise<string> {
   const id = `notif-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const payload: AppNotification = {
@@ -69,6 +72,7 @@ export async function createNotification(input: {
     relatedSessionId: input.relatedSessionId,
     relatedPresenceId: input.relatedPresenceId,
     relatedStudentId: input.relatedStudentId,
+    linkTo: input.linkTo,
     createdAt: new Date(),
   };
 
@@ -125,6 +129,7 @@ export async function fetchNotificationsForUser(
       relatedSessionId: data.relatedSessionId,
       relatedPresenceId: data.relatedPresenceId,
       relatedStudentId: data.relatedStudentId,
+      linkTo: data.linkTo,
       createdAt: data.createdAt?.toDate?.() ?? new Date(),
     });
   }

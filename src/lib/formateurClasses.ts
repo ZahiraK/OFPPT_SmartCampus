@@ -23,6 +23,8 @@ export interface FormateurClass {
 }
 
 import { DEMO_GROUP_STAGIAIRES } from '@/lib/demoStagiaires';
+import { isFormateurDemoAccount } from '@/lib/formateurIdentity';
+import { getStagiaireClassId } from '@/lib/classResources';
 import {
   DIGITAL_FILIERES,
   getGroupeById,
@@ -49,6 +51,27 @@ export function getClassStagiaireEmail(stagiaireId: string): string {
 }
 
 const CLASSES: FormateurClass[] = [
+  {
+    id: 'cls-digital-g1',
+    code: 'Digital-groupe1',
+    title: 'Développement Digital — Groupe 1',
+    filiere: 'Pôle Digital',
+    color: '#2BAABC',
+    stagiaireCount: DEMO_GROUP_STAGIAIRES.length,
+    presenceRate: 92,
+    absencesWeek: 3,
+    resourcesCount: 4,
+    sessionsWeek: 5,
+    nextSession: "Aujourd'hui — Séance présence",
+    stagiaires: DEMO_GROUP_STAGIAIRES.map((s, i) => ({
+      id: s.id,
+      name: s.name,
+      email: getClassStagiaireEmail(s.id),
+      presentRate: [96, 91, 98, 94, 82, 93][i] ?? 90,
+      absences: s.absences ?? 0,
+      lastPresence: i === 4 ? 'absent' : 'présent',
+    })),
+  },
   {
     id: 'cls-dev101',
     code: 'DEV101',
@@ -161,44 +184,97 @@ const CLASSES: FormateurClass[] = [
 ];
 
 function buildClassFromGroupe(groupeId: string): FormateurClass | undefined {
+  const storageId = getStagiaireClassId(groupeId);
+  const fromDemo = CLASSES.find((c) => c.id === storageId || c.id === groupeId);
   const g = getGroupeById(groupeId);
-  if (!g) return undefined;
+  if (!g) {
+    if (fromDemo) return fromDemo;
+    if (groupeId === 'grp-digital-1') {
+      return (
+        fromDemo ??
+        CLASSES.find((c) => c.id === 'cls-digital-g1') ?? {
+          id: storageId,
+          code: 'Digital-groupe1',
+          title: 'Groupe Digital 1',
+          filiere: 'Pôle Digital',
+          color: '#2BAABC',
+          stagiaireCount: DEMO_GROUP_STAGIAIRES.length,
+          presenceRate: 92,
+          absencesWeek: 3,
+          resourcesCount: 4,
+          sessionsWeek: 5,
+          stagiaires: DEMO_GROUP_STAGIAIRES.map((s, i) => ({
+            id: s.id,
+            name: s.name,
+            email: getClassStagiaireEmail(s.id),
+            presentRate: [96, 91, 98, 94, 82, 93][i] ?? 90,
+            absences: s.absences ?? 0,
+            lastPresence: (i === 4 ? 'absent' : 'présent') as ClassStagiaire['lastPresence'],
+          })),
+        }
+      );
+    }
+    return undefined;
+  }
   const filiere = DIGITAL_FILIERES.find((f) => f.code === g.filiereCode);
+  const isDigital1 =
+    groupeId === 'grp-digital-1' || g.code.toUpperCase().includes('DIGITAL');
+  const demoStagiaires = isDigital1
+    ? DEMO_GROUP_STAGIAIRES.map((s, i) => ({
+        id: s.id,
+        name: s.name,
+        email: getClassStagiaireEmail(s.id),
+        presentRate: [96, 91, 98, 94, 82, 93][i] ?? 90,
+        absences: s.absences ?? 0,
+        lastPresence: (i === 4 ? 'absent' : 'présent') as ClassStagiaire['lastPresence'],
+      }))
+    : [];
   return {
-    id: g.groupeId,
+    id: storageId,
     code: g.code,
     title: g.name,
     filiere: filiere?.label ?? g.filiereCode,
     color: FILIERE_COLORS[g.filiereCode] ?? '#2BAABC',
-    stagiaireCount: 0,
-    presenceRate: 0,
-    absencesWeek: 0,
-    resourcesCount: 0,
-    sessionsWeek: 0,
-    stagiaires: [],
+    stagiaireCount: demoStagiaires.length,
+    presenceRate: demoStagiaires.length ? 92 : 0,
+    absencesWeek: demoStagiaires.length ? 3 : 0,
+    resourcesCount: demoStagiaires.length ? 4 : 0,
+    sessionsWeek: demoStagiaires.length ? 5 : 0,
+    nextSession: demoStagiaires.length ? "Aujourd'hui — Séance présence" : undefined,
+    stagiaires: demoStagiaires,
   };
 }
 
-/** Classes du formateur : affectations chef de pôle, sinon démo pour form-001 */
-export function getFormateurClasses(formateurId?: string): FormateurClass[] {
+/** Liste groupes sur Upload cours — démo : catalogue complet (maquettes). */
+export function getClassesForUploadPage(formateurId?: string, email?: string): FormateurClass[] {
+  if (isFormateurDemoAccount(formateurId, email)) return [...CLASSES];
+  return getFormateurClasses(formateurId, email);
+}
+
+/** Classes du formateur : affectations chef de pôle, sinon catalogue démo */
+export function getFormateurClasses(formateurId?: string, email?: string): FormateurClass[] {
   if (formateurId) {
-    const assignments = getAssignmentsForFormateur(formateurId);
+    const assignments = getAssignmentsForFormateur(formateurId, email);
     if (assignments.length > 0) {
       return assignments
         .map((a) => buildClassFromGroupe(a.groupeId))
         .filter((c): c is FormateurClass => c !== undefined);
     }
-    if (formateurId !== 'form-001') return [];
+    if (!isFormateurDemoAccount(formateurId, email)) return [];
   }
   return CLASSES;
 }
 
 export function getFormateurClassById(
   id: string,
-  formateurId?: string
+  formateurId?: string,
+  email?: string
 ): FormateurClass | undefined {
+  const storageId = getStagiaireClassId(id);
   if (formateurId) {
-    const hit = getFormateurClasses(formateurId).find((c) => c.id === id);
+    const hit = getFormateurClasses(formateurId, email).find(
+      (c) => c.id === id || c.id === storageId
+    );
     if (hit) return hit;
   }
   const fromGroupe = buildClassFromGroupe(id);
@@ -206,8 +282,8 @@ export function getFormateurClassById(
   return CLASSES.find((c) => c.id === id);
 }
 
-export function getFormateurGeneralStats(formateurId?: string) {
-  const classes = getFormateurClasses(formateurId);
+export function getFormateurGeneralStats(formateurId?: string, email?: string) {
+  const classes = getFormateurClasses(formateurId, email);
   if (classes.length === 0) {
     return {
       classCount: 0,

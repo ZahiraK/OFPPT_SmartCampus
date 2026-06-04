@@ -1,6 +1,7 @@
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { COLLECTIONS } from '@/lib/constants';
 import { getDemoGroupesForPole, getDemoStagiaires } from '@/lib/demoData';
+import { expandDemoGroupeIds } from '@/lib/demoGroupeAliases';
 import { db, isDemoMode } from '@/lib/firebase';
 import type { Groupe, StagiaireRef, User } from '@/types';
 
@@ -48,8 +49,9 @@ export function sortStagiairesLikeEtat(a: StagiaireRef, b: StagiaireRef): number
 
 export async function fetchStagiairesByGroupe(groupeId: string): Promise<StagiaireRef[]> {
   if (isDemoMode) {
+    const ids = new Set(expandDemoGroupeIds(groupeId));
     return getDemoStagiaires()
-      .filter((s) => s.groupeId === groupeId)
+      .filter((s) => ids.has(s.groupeId))
       .sort(sortStagiairesLikeEtat);
   }
   const q = query(

@@ -1,4 +1,5 @@
 import type { StagiaireRef } from '@/types';
+import { computeModuleGradeFields, parseCcInput } from './grades';
 import { DEMO_GROUPE_ID } from './constants';
 
 /** Stagiaires du groupe Digital 1 — données cohérentes pour démo / jury */
@@ -140,6 +141,36 @@ export function buildJuryDemoDevowfsMatrix(): string[][] {
   return [[...DEMO_JURY_DEVOWFS_HEADERS], ...rows];
 }
 
+export function computeJuryDemoEtatMoyennes(): {
+  moyenneControles: number;
+  moyenneModule: number;
+}[] {
+  return sortedDemoStagiaires().map((s) => {
+    const [cc1s, cc2s, cc3s, efms] = gradeCellsForCef(s.cef);
+    const cc1Absent = parseCcInput(cc1s) === 'absent';
+    const cc2Absent = parseCcInput(cc2s) === 'absent';
+    const cc3Absent = parseCcInput(cc3s) === 'absent';
+    const cc1 = parseCcInput(cc1s);
+    const cc2 = parseCcInput(cc2s);
+    const cc3 = parseCcInput(cc3s);
+    const efm = parseCcInput(efms);
+    const fields = computeModuleGradeFields(
+      cc1 === 'absent' || cc1 === null ? null : cc1,
+      cc2 === 'absent' || cc2 === null ? null : cc2,
+      cc3 === 'absent' || cc3 === null ? null : cc3,
+      efm === 'absent' || efm === null ? null : efm,
+      cc1Absent,
+      cc2Absent,
+      cc3Absent,
+      false
+    );
+    return {
+      moyenneControles: fields.moyenneControles ?? 0,
+      moyenneModule: fields.moyenneModule ?? 0,
+    };
+  });
+}
+
 /** Fichier export Etat — lignes sans CEF, reliées par ordre au groupe */
 export function buildJuryDemoEtatMatrix(
   moyennes: { moyenneControles: number; moyenneModule: number }[]
@@ -151,6 +182,27 @@ export function buildJuryDemoEtatMatrix(
     return [
       '',
       '',
+      '',
+      g[0],
+      g[1],
+      g[2],
+      g[3],
+      m ? String(m.moyenneControles) : '',
+      m ? String(m.moyenneModule) : '',
+    ];
+  });
+  return [[...DEMO_JURY_ETAT_HEADERS], ...rows];
+}
+
+/** Fichier Etat OFPPT avec CEF + nom (import formateur Notes) */
+export function buildJuryDemoEtatIdentityMatrix(): string[][] {
+  const moyennes = computeJuryDemoEtatMoyennes();
+  const rows = sortedDemoStagiaires().map((s, i) => {
+    const g = gradeCellsForCef(s.cef);
+    const m = moyennes[i];
+    return [
+      s.cef,
+      `${s.nom} ${s.prenom}`,
       '',
       g[0],
       g[1],

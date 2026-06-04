@@ -3,6 +3,11 @@ import { db, isDemoMode } from '@/lib/firebase';
 import { COLLECTIONS, DEFAULT_CLASSE_GROUPE } from '@/lib/constants';
 import { getDemoCollection } from '@/lib/demoData';
 import {
+  findFakeTodaySessionById,
+  getFormateurFakeTodaySessions,
+  isFormateurDemoAccount,
+} from '@/lib/formateurDashboardFakeData';
+import {
   buildTodaySessionsFromEdt,
   findEdtSessionById,
   resolveEdtNameForFormateur,
@@ -63,7 +68,11 @@ function mergeSessionsById(primary: Session[], extra: Session[]): Session[] {
 export async function fetchSessionById(sessionId: string): Promise<Session | null> {
   if (isDemoMode) {
     const sessions = getDemoCollection<Session>(COLLECTIONS.sessions);
-    return sessions.find((s) => s.id === sessionId) ?? findEdtSessionById(sessionId);
+    return (
+      sessions.find((s) => s.id === sessionId) ??
+      findEdtSessionById(sessionId) ??
+      findFakeTodaySessionById(sessionId)
+    );
   }
   const snap = await getDoc(doc(db, COLLECTIONS.sessions, sessionId));
   if (snap.exists()) {
@@ -74,7 +83,8 @@ export async function fetchSessionById(sessionId: string): Promise<Session | nul
 
 export async function fetchTodaySessionsForFormateur(
   uid: string,
-  email?: string
+  email?: string,
+  displayName?: string
 ): Promise<Session[]> {
   let sessions: Session[];
 
@@ -97,5 +107,12 @@ export async function fetchTodaySessionsForFormateur(
     ? buildTodaySessionsFromEdt(matchUid, email)
     : [];
 
-  return mergeSessionsById(fromStore, edtToday);
+  const merged = mergeSessionsById(fromStore, edtToday);
+  if (merged.length > 0) return merged;
+
+  if (isFormateurDemoAccount(matchUid, email)) {
+    return getFormateurFakeTodaySessions(matchUid, displayName ?? 'Karim Bennani');
+  }
+
+  return merged;
 }

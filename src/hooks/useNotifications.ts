@@ -36,8 +36,13 @@ export function useNotifications() {
 
   useEffect(() => {
     void refresh();
+    const onUpdated = () => void refresh();
+    window.addEventListener('cmc-notifications-updated', onUpdated);
     const id = window.setInterval(() => void refresh(), 15000);
-    return () => clearInterval(id);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener('cmc-notifications-updated', onUpdated);
+    };
   }, [refresh]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;

@@ -3,7 +3,9 @@ import { db, isDemoMode } from '@/lib/firebase';
 import { COLLECTIONS } from '@/lib/constants';
 import { getDemoCollection } from '@/lib/demoData';
 import { loadStoredDemandes, saveStoredDemandes, reviveDates } from '@/lib/demoStorage';
+import { createNotification } from '@/services/notificationService';
 import type { Demande, GradeReclamationMeta } from '@/types';
+import type { NotificationType } from '@/types/notifications';
 
 export interface CreateDemandeInput {
   stagiaireId: string;
@@ -121,6 +123,54 @@ export async function createDemande(input: CreateDemandeInput): Promise<Demande>
   return demande;
 }
 
+async function notifyAttestationStatusChange(
+  demande: Demande,
+  previousStatus: Demande['status']
+): Promise<void> {
+  if (!isGestionnaireDemande(demande) || demande.status === previousStatus) return;
+
+  const linkTo = '/stagiaire/demandes';
+  const reply = demande.gestionnaireReply?.trim();
+
+  let type: NotificationType;
+  let title: string;
+  let message: string;
+
+  switch (demande.status) {
+    case 'closed':
+      type = 'ATTESTATION_APPROVED';
+      title = 'Attestation acceptée';
+      message = reply
+        ? `Votre demande d'attestation a été acceptée. ${reply}`
+        : "Votre demande d'attestation de scolarité a été acceptée.";
+      break;
+    case 'rejected':
+      type = 'ATTESTATION_REJECTED';
+      title = 'Attestation refusée';
+      message = reply
+        ? `Votre demande d'attestation a été refusée. ${reply}`
+        : "Votre demande d'attestation a été refusée.";
+      break;
+    case 'processing':
+      type = 'ATTESTATION_PROCESSING';
+      title = 'Demande en cours';
+      message =
+        "Votre demande d'attestation est prise en charge par le gestionnaire.";
+      break;
+    default:
+      return;
+  }
+
+  await createNotification({
+    userId: demande.stagiaireId,
+    type,
+    title,
+    message,
+    linkTo,
+    relatedStudentId: demande.stagiaireId,
+  });
+}
+
 function persistDemandeUpdate(demande: Demande): void {
   const stored = loadStoredDemandes<Record<string, unknown>>();
   const serialized: Record<string, unknown> = {
@@ -145,6 +195,7 @@ export async function updateDemande(
   const existing = all.find((d) => d.id === id);
   if (!existing) return null;
 
+  const previousStatus = existing.status;
   const updated: Demande = {
     ...existing,
     ...patch,
@@ -155,18 +206,19 @@ export async function updateDemande(
 
   if (isDemoMode) {
     persistDemandeUpdate(updated);
-    return updated;
+  } else {
+    await setDoc(
+      doc(db, COLLECTIONS.demandes, id),
+      {
+        ...updated,
+        createdAt: Timestamp.fromDate(
+          updated.createdAt instanceof Date ? updated.createdAt : new Date(updated.createdAt)
+        ),
+      },
+      { merge: true }
+    );
   }
 
-  await setDoc(
-    doc(db, COLLECTIONS.demandes, id),
-    {
-      ...updated,
-      createdAt: Timestamp.fromDate(
-        updated.createdAt instanceof Date ? updated.createdAt : new Date(updated.createdAt)
-      ),
-    },
-    { merge: true }
-  );
+  await notifyAttestationStatusChange(updated, previousStatus);
   return updated;
 }

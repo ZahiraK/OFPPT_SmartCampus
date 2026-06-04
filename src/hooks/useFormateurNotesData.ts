@@ -6,7 +6,9 @@ import {
   filterModulesByAnnee,
   moduleMatchesAnnee,
 } from '@/lib/moduleYear';
+import { preferredDemoGroupeId } from '@/lib/demoGroupeAliases';
 import { fetchGroupesForPole, fetchStagiairesByGroupe } from '@/lib/formateurNotes';
+import { isDemoMode } from '@/lib/firebase';
 import type { AnneeFormation, Groupe, StagiaireRef } from '@/types';
 
 export interface FormateurNotesFilters {
@@ -60,11 +62,14 @@ export function useFormateurNotesData(poleId: string | undefined) {
             prev.moduleCode && moduleMatchesAnnee(prev.moduleCode, annee)
               ? prev.moduleCode
               : defaultModuleForAnnee(allModules, annee) ?? forYear[0]?.code ?? 'M205';
+          const defaultGroupe =
+            prev.groupeId && list.some((g) => g.id === prev.groupeId)
+              ? prev.groupeId
+              : isDemoMode
+                ? preferredDemoGroupeId(list)
+                : list[0]?.id ?? '';
           return {
-            groupeId:
-              prev.groupeId && list.some((g) => g.id === prev.groupeId)
-                ? prev.groupeId
-                : list[0]?.id ?? '',
+            groupeId: defaultGroupe,
             moduleCode,
             anneeFormation: anneeForModuleCode(moduleCode) ?? annee,
           };
