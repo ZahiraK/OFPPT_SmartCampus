@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "dev:api": "node scripts/face-api-mock.mjs",
+    "dev:api:insightface": "cd backend && python -m uvicorn main:app --reload --port 8000",
     "import-students": "node import-students.js",
     "setup-users": "node scripts/setup-firebase-users.js",
     "create-stagiaire-test": "node scripts/create-stagiaire-test-account.js",

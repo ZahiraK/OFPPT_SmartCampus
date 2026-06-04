@@ -2,7 +2,7 @@ import type { FaceLandmarks68 } from '@vladmandic/face-api';
 
 const LANDMARK_IDS = [30, 36, 45, 8, 51, 57] as const;
 
-export type ChallengeStep = 'baseline' | 'approach' | 'blink' | 'verified';
+export type ChallengeStep = 'passive' | 'verified';
 
 export interface LivenessFrameSample {
   ear: number;
@@ -16,12 +16,16 @@ export interface LivenessFrameSample {
   textureMotion: number;
 }
 
-const MAX_SAMPLES = 40;
-const MIN_BASELINE = 4;
-const APPROACH_SCALE_FACTOR = 1.16;
-const MIN_TEXTURE_LIVE = 2.2;
-const SHAPE_FLAT = 0.0048;
-const RIGID_PHOTO = 0.5;
+const MAX_SAMPLES = 24;
+/** Frames avant identification (~0,5 s à 120 ms / frame) */
+const MIN_FRAMES_IDENTIFY = 3;
+/** Frames avant décision anti-photo forte */
+const MIN_FRAMES_SPOOF = 7;
+
+const MIN_TEXTURE_LIVE = 1.25;
+const MIN_TEXTURE_VAR = 0.35;
+const SHAPE_FLAT = 0.0032;
+const RIGID_PHOTO = 0.62;
 
 function dist(a: { x: number; y: number }, b: { x: number; y: number }): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
@@ -40,18 +44,11 @@ function std(values: number[]): number {
   return Math.sqrt(values.reduce((a, x) => a + (x - mean) ** 2, 0) / values.length);
 }
 
-function median(values: number[]): number {
-  if (!values.length) return 0;
-  const s = [...values].sort((a, b) => a - b);
-  const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
-}
-
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-/** Patch joue — micro-mouvement de peau (0 sur photo d'écran, >2 sur visage réel) */
+/** Patch joue — micro-mouvement (faible sur photo figée) */
 export function computeTextureMotion(
   video: HTMLVideoElement,
   bbox: [number, number, number, number],
@@ -62,7 +59,7 @@ export function computeTextureMotion(
   const fh = video.videoHeight;
   const bw = x2 - x1;
   const bh = y2 - y1;
-  const size = 28;
+  const size = 24;
   const px = clamp(Math.floor(x1 + bw * 0.62), 0, fw - size);
   const py = clamp(Math.floor(y1 + bh * 0.45), 0, fh - size);
 
@@ -96,17 +93,11 @@ export function computeTextureMotion(
   }
 }
 
-export function analyzePhoneFrameLikelihood(
-  _video: HTMLVideoElement,
-  _bbox: [number, number, number, number]
-): number {
+export function analyzePhoneFrameLikelihood(): number {
   return 0;
 }
 
-export function analyzeScreenLikelihood(
-  _video: HTMLVideoElement,
-  _bbox: [number, number, number, number]
-): number {
+export function analyzeScreenLikelihood(): number {
   return 0;
 }
 
@@ -133,9 +124,7 @@ function buildShapeRatios(
 export function sampleFromLandmarks(
   landmarks: FaceLandmarks68,
   descriptor: Float32Array,
-  video?: HTMLVideoElement | null,
-  bbox?: [number, number, number, number],
-  prevTexturePatch?: Uint8Array | null
+  textureMotion = 0
 ): LivenessFrameSample {
   const positions = landmarks.positions;
   const leftEar = eyeAspectRatio(landmarks.getLeftEye());
@@ -155,19 +144,11 @@ export function sampleFromLandmarks(
   const midEyeX = (leftEye.x + rightEye.x) / 2;
   const headYaw = (nose.x - midEyeX) / faceScale;
 
-  let textureMotion = 0;
-  if (video && bbox) {
-    const t = computeTextureMotion(video, bbox, prevTexturePatch ?? null);
-    textureMotion = t.motion;
-  }
-
-  const pixelScale = bbox ? (bbox[2] - bbox[0]) * (bbox[3] - bbox[1]) : faceScale;
-
   return {
     ear,
     noseX: nose.x / faceScale,
     noseY: nose.y / faceScale,
-    faceScale: pixelScale,
+    faceScale: faceScale * faceScale,
     descriptor,
     absPoints,
     shapeRatios: buildShapeRatios(positions, faceScale),
@@ -190,7 +171,7 @@ function detectBlink(samples: LivenessFrameSample[]): boolean {
   const ears = samples.map((s) => s.ear);
   const max = Math.max(...ears);
   const min = Math.min(...ears);
-  return max - min >= 0.03 || (max > 0.1 && min < max * 0.74);
+  return max - min >= 0.028 || (max > 0.1 && min < max * 0.76);
 }
 
 function rigidMotionRatio(samples: LivenessFrameSample[]): number {
@@ -207,16 +188,16 @@ function rigidMotionRatio(samples: LivenessFrameSample[]): number {
     }));
     const ref = deltas[0]!;
     const refMag = Math.hypot(ref.dx, ref.dy);
-    if (refMag < 0.001) continue;
+    if (refMag < 0.0008) continue;
     checked++;
     let aligned = 0;
     for (const d of deltas) {
       const mag = Math.hypot(d.dx, d.dy);
-      if (mag < 0.001) continue;
+      if (mag < 0.0008) continue;
       const cos = (ref.dx * d.dx + ref.dy * d.dy) / (refMag * mag);
-      if (cos > 0.9) aligned++;
+      if (cos > 0.92) aligned++;
     }
-    if (aligned >= Math.ceil(deltas.length * 0.8)) rigidFrames++;
+    if (aligned >= Math.ceil(deltas.length * 0.82)) rigidFrames++;
   }
   return checked < 2 ? 0 : rigidFrames / checked;
 }
@@ -231,41 +212,60 @@ function shapeVariance(samples: LivenessFrameSample[]): number {
   return total / dims;
 }
 
-/** Photo/écran : zoom sans texture peau, ou image plate rigide */
-function detectPhotoAttack(samples: LivenessFrameSample[]): boolean {
-  if (samples.length < 6) return false;
-
-  const scales = samples.map((s) => s.faceScale);
-  const minS = Math.min(...scales);
-  const maxS = Math.max(...scales);
-  const scaleRange = minS > 0 ? (maxS - minS) / minS : 0;
-
-  const shapeVar = shapeVariance(samples);
-  const rigid = rigidMotionRatio(samples);
-  const avgTexture = samples.reduce((a, s) => a + s.textureMotion, 0) / samples.length;
-  const maxTexture = Math.max(...samples.map((s) => s.textureMotion));
-
-  const zoomWithoutSkin = scaleRange > 0.08 && maxTexture < MIN_TEXTURE_LIVE && shapeVar < SHAPE_FLAT;
-  const flatRigid =
-    rigid >= RIGID_PHOTO && shapeVar < SHAPE_FLAT && avgTexture < MIN_TEXTURE_LIVE * 0.9;
-
-  return zoomWithoutSkin || flatRigid;
+function textureVariance(samples: LivenessFrameSample[]): number {
+  return std(samples.map((s) => s.textureMotion));
 }
 
+/** Photo / écran : image plate + mouvement rigide, sans vivacité peau */
+function detectPhotoAttack(samples: LivenessFrameSample[]): boolean {
+  if (samples.length < MIN_FRAMES_SPOOF) return false;
+
+  const recent = samples.slice(-MIN_FRAMES_SPOOF);
+  const shapeVar = shapeVariance(recent);
+  const rigid = rigidMotionRatio(recent);
+  const maxTex = Math.max(...recent.map((s) => s.textureMotion));
+  const avgTex = recent.reduce((a, s) => a + s.textureMotion, 0) / recent.length;
+  const texVar = textureVariance(recent);
+
+  const staticFlat =
+    maxTex < MIN_TEXTURE_LIVE * 0.75 &&
+    avgTex < MIN_TEXTURE_LIVE * 0.65 &&
+    texVar < MIN_TEXTURE_VAR &&
+    shapeVar < SHAPE_FLAT;
+
+  const rigidFlat = rigid >= RIGID_PHOTO && shapeVar < SHAPE_FLAT && maxTex < MIN_TEXTURE_LIVE;
+
+  return staticFlat || rigidFlat;
+}
+
+/** Vivacité passive : pas besoin de rapprocher ni cligner volontairement */
+function passiveLive(samples: LivenessFrameSample[]): boolean {
+  if (samples.length < MIN_FRAMES_IDENTIFY) return false;
+
+  const recent = samples.slice(-Math.min(10, samples.length));
+  const maxTex = Math.max(...recent.map((s) => s.textureMotion));
+  const texVar = textureVariance(recent);
+  const shapeVar = shapeVariance(recent);
+  const yawVar = std(recent.map((s) => s.headYaw));
+
+  if (detectBlink(recent)) return true;
+  if (maxTex >= MIN_TEXTURE_LIVE) return true;
+  if (texVar >= MIN_TEXTURE_VAR && maxTex >= 0.9) return true;
+  if (shapeVar >= SHAPE_FLAT * 1.1) return true;
+  if (yawVar >= 0.007) return true;
+
+  return false;
+}
+
+/**
+ * Vivacité passive : identification rapide, blocage seulement si photo/écran probable.
+ */
 export class LivenessTracker {
   private samples: LivenessFrameSample[] = [];
-  private step: ChallengeStep = 'baseline';
-  private baseScale = 0;
-  private approachDone = false;
-  private blinkDone = false;
   private texturePatch: Uint8Array | null = null;
 
   reset(): void {
     this.samples = [];
-    this.step = 'baseline';
-    this.baseScale = 0;
-    this.approachDone = false;
-    this.blinkDone = false;
     this.texturePatch = null;
   }
 
@@ -287,107 +287,49 @@ export class LivenessTracker {
   evaluate(): LivenessStatus {
     const n = this.samples.length;
 
-    if (n < MIN_BASELINE) {
+    if (n < 2) {
       return {
         isLive: false,
         isSpoof: false,
         blockIdentity: true,
-        hint: 'Visage détecté — restez face à la caméra',
-        progress: 15,
-        step: 'baseline',
+        hint: 'Visage détecté…',
+        progress: 20,
+        step: 'passive',
       };
     }
 
     if (detectPhotoAttack(this.samples)) {
-      this.reset();
       return {
         isLive: false,
         isSpoof: true,
         blockIdentity: true,
-        hint: 'Photo / écran détecté — pas de téléphone, visage réel seulement',
+        hint: 'Photo ou écran détecté — utilisez votre visage en direct',
         progress: 0,
-        step: 'baseline',
+        step: 'passive',
       };
     }
 
-    const scales = this.samples.map((s) => s.faceScale);
-    const currentScale = scales[scales.length - 1]!;
+    const live = passiveLive(this.samples);
+    const ready = live || n >= 10;
 
-    if (this.step === 'baseline') {
-      this.baseScale = median(scales);
-      if (n >= MIN_BASELINE) {
-        this.step = 'approach';
-      }
+    if (ready) {
       return {
-        isLive: false,
+        isLive: true,
         isSpoof: false,
-        blockIdentity: true,
-        hint: '① Rapprochez votre visage de la caméra (pas une photo)',
-        progress: 25,
-        step: 'approach',
+        blockIdentity: false,
+        hint: 'Identification…',
+        progress: 100,
+        step: 'verified',
       };
-    }
-
-    if (this.step === 'approach') {
-      if (this.baseScale > 0 && currentScale >= this.baseScale * APPROACH_SCALE_FACTOR) {
-        const recent = this.samples.slice(-6);
-        const texOk = Math.max(...recent.map((s) => s.textureMotion)) >= MIN_TEXTURE_LIVE;
-        const shapeOk = shapeVariance(recent) >= SHAPE_FLAT;
-        if (texOk || shapeOk) {
-          this.approachDone = true;
-          this.step = 'blink';
-        }
-      }
-      if (!this.approachDone) {
-        const pct = this.baseScale > 0 ? Math.min(90, (currentScale / (this.baseScale * APPROACH_SCALE_FACTOR)) * 70) : 30;
-        return {
-          isLive: false,
-          isSpoof: false,
-          blockIdentity: true,
-          hint: '① Rapprochez encore un peu (visage réel, pas photo téléphone)',
-          progress: Math.round(pct),
-          step: 'approach',
-        };
-      }
-    }
-
-    if (this.step === 'blink') {
-      if (detectBlink(this.samples)) {
-        this.blinkDone = true;
-        this.step = 'verified';
-      } else {
-        return {
-          isLive: false,
-          isSpoof: false,
-          blockIdentity: true,
-          hint: '② Clignez des yeux lentement',
-          progress: 80,
-          step: 'blink',
-        };
-      }
-    }
-
-    if (this.step === 'verified' && this.approachDone && this.blinkDone) {
-      const avgTex = this.samples.slice(-8).reduce((a, s) => a + s.textureMotion, 0) / Math.min(8, n);
-      if (avgTex >= MIN_TEXTURE_LIVE * 0.85 || shapeVariance(this.samples) >= SHAPE_FLAT) {
-        return {
-          isLive: true,
-          isSpoof: false,
-          blockIdentity: false,
-          hint: 'Visage réel confirmé',
-          progress: 100,
-          step: 'verified',
-        };
-      }
     }
 
     return {
       isLive: false,
       isSpoof: false,
       blockIdentity: true,
-      hint: '② Clignez des yeux',
-      progress: 85,
-      step: 'blink',
+      hint: 'Restez face à la caméra (pas de photo)',
+      progress: Math.min(85, 25 + n * 12),
+      step: 'passive',
     };
   }
 }
